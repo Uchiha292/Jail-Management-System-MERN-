@@ -1,6 +1,7 @@
 // pages/CellManager.jsx
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { getCells, addCell, deleteCell, addPrisonerToCell, removePrisonerFromCell } from '../../api/cells';
+import { getPrisoners } from '../../api/prisoners';
 import '../../styles/CellManager.css';
 
 const CellManager = () => {
@@ -21,12 +22,9 @@ const CellManager = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [cellsRes, prisonersRes] = await Promise.all([
-          axios.get('/api/cells'), // Use your backend route
-          axios.get('/api/prisoners')  // Use your backend route
-        ]);
-        setCells(cellsRes.data);
-        setPrisoners(prisonersRes.data);
+        const [allCells, allPrisoners] = await Promise.all([getCells(), getPrisoners()]);
+        setCells(allCells);
+        setPrisoners(allPrisoners);
       } catch (err) {
         setError('Failed to fetch data.');
         console.error(err);
@@ -50,7 +48,7 @@ const CellManager = () => {
   const handleDeleteCellClick = async (id) => {
     if (window.confirm('Are you sure you want to delete this cell?')) {
       try {
-        await axios.delete(`/api/cells/${id}`); // Use your backend route
+        await deleteCell(id);
         setCells(cells.filter(c => c._id !== id));
       } catch (err) {
         setError(err.response?.data?.message || 'Failed to delete cell.'); // e.g. cell still holds prisoners
@@ -65,14 +63,9 @@ const CellManager = () => {
       return;
     }
     try {
-      // Use your backend route for adding prisoner to cell
-      await axios.put('/api/cells/add-prisoner', {
-        cellID: cellId,
-        PrisonerID: formData.prisoner
-      });
+      await addPrisonerToCell(cellId, formData.prisoner);
       // Reload every cell: the prisoner may have been moved out of another one.
-      const response = await axios.get('/api/cells');
-      setCells(response.data);
+      setCells(await getCells());
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to add prisoner to cell.'); // e.g. "Cell A-1 is full"
       console.error(err);
@@ -82,13 +75,8 @@ const CellManager = () => {
   const handleRemovePrisonerFromCell = async (cellId, prisonerId) => {
     if (window.confirm('Are you sure you want to remove this prisoner from the cell?')) {
       try {
-        // Use your backend route for removing prisoner from cell
-        const response = await axios.put('/api/cells/remove-prisoner', {
-          cellID: cellId,
-          PrisonerID: prisonerId
-        });
-        // Update the local state to reflect the change (optional, depends on backend response)
-        setCells(cells.map(c => c._id === cellId ? response.data.GivenCell : c));
+        const { GivenCell: updatedCell } = await removePrisonerFromCell(cellId, prisonerId);
+        setCells(cells.map(c => c._id === cellId ? updatedCell : c));
       } catch (err) {
         setError(err.response?.data?.message || 'Failed to remove prisoner from cell.');
         console.error(err);
@@ -103,8 +91,7 @@ const CellManager = () => {
 
     try {
       // Add new cell
-      const response = await axios.post('/api/cells/add', formData); // Use your backend route
-      setCells([...cells, response.data]);
+      setCells([...cells, await addCell(formData)]);
       setIsFormOpen(false);
     } catch (err) {
       setError('Failed to add cell.');

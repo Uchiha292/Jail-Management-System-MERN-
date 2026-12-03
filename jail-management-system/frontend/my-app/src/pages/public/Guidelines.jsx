@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { getGuidelines } from '../../api/guidelines';
 import BackButton from '../../components/BackButton';
 import '../../styles/GuidelinesPage.css';
 
@@ -11,8 +11,7 @@ const GuidelinesPage = () => {
   useEffect(() => {
     const fetchGuidelines = async () => {
       try {
-        const response = await axios.get('/api/guidelines');
-        setGuidelines(response.data);
+        setGuidelines(await getGuidelines());
       } catch {
         setError('Failed to load guidelines. Please try again later.');
       } finally {

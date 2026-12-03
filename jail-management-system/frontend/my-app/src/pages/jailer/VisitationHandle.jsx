@@ -1,6 +1,6 @@
 // pages/VisitationHandle.jsx
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { getVisitReviewQueue, approveVisit, denyVisit } from '../../api/visitationRequests';
 import '../../styles/VisitationHandle.css';
 
 const VisitationHandle = () => {
@@ -13,8 +13,7 @@ const VisitationHandle = () => {
     const fetchRequests = async () => {
       try {
         // Returns requests with visitor and prisoner details populated
-        const response = await axios.get('/api/visitation-requests');
-        setRequests(response.data);
+        setRequests(await getVisitReviewQueue());
       } catch (err) {
         setError('Failed to fetch visitation requests.');
         console.error(err);
@@ -28,7 +27,7 @@ const VisitationHandle = () => {
 
   const handleApprove = async (id) => {
     try {
-      await axios.put('/api/visitation-requests/approve', { VisitationRequestID: id });
+      await approveVisit(id);
       setRequests(requests.map(req => req._id === id ? { ...req, status: 'Approved' } : req));
     } catch (err) {
       setError('Failed to approve request.');
@@ -38,7 +37,7 @@ const VisitationHandle = () => {
 
   const handleDeny = async (id) => {
     try {
-      await axios.put('/api/visitation-requests/deny', { VisitationRequestID: id });
+      await denyVisit(id);
       setRequests(requests.map(req => req._id === id ? { ...req, status: 'Denied' } : req));
     } catch (err) {
       setError('Failed to deny request.');

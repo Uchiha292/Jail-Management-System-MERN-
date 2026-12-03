@@ -1,6 +1,6 @@
 // pages/IncidentReports.jsx
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { getIncidents, addIncident, updateIncident, deleteIncident } from '../../api/incidents';
 import '../../styles/IncidentReports.css';
 
 const IncidentReports = () => {
@@ -21,8 +21,7 @@ const IncidentReports = () => {
   useEffect(() => {
     const fetchIncidents = async () => {
       try {
-        const response = await axios.get('/api/incidents'); // Use your backend route
-        setIncidents(response.data);
+        setIncidents(await getIncidents());
       } catch (err) {
         setError('Failed to fetch incidents.');
         console.error(err);
@@ -57,7 +56,7 @@ const IncidentReports = () => {
   const handleDeleteClick = async (id) => {
     if (window.confirm('Are you sure you want to delete this incident?')) {
       try {
-        await axios.delete(`/api/incidents/${id}`); // Use your backend route
+        await deleteIncident(id);
         setIncidents(incidents.filter(i => i._id !== id));
       } catch (err) {
         setError('Failed to delete incident.');
@@ -72,15 +71,14 @@ const IncidentReports = () => {
     setError(null);
 
     try {
-      let response;
       if (currentIncident) {
         // Update existing incident
-        response = await axios.put(`/api/incidents/${currentIncident._id}`, formData); // Use your backend route
-        setIncidents(incidents.map(i => i._id === currentIncident._id ? response.data : i));
+        const updated = await updateIncident(currentIncident._id, formData);
+        setIncidents(incidents.map(i => i._id === currentIncident._id ? updated : i));
       } else {
         // Add new incident
-        response = await axios.post('/api/incidents/add', formData); // Use your backend route
-        setIncidents([...incidents, response.data]);
+        const added = await addIncident(formData);
+        setIncidents([...incidents, added]);
       }
       setIsFormOpen(false);
     } catch (err) {

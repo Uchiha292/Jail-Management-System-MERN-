@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { getPrisoners } from '../../api/prisoners';
+import { requestVisit } from '../../api/visitationRequests';
 import BackButton from '../../components/BackButton';
 import '../../styles/VisitationRequest.css';
 import { getAuth } from '../../lib/auth';
@@ -16,8 +17,7 @@ function VisitationRequest() {
     useEffect(() => {
         const fetchPrisoners = async () => {
             try {
-                const response = await axios.get('/api/prisoners');
-                setPrisoners(response.data);
+                setPrisoners(await getPrisoners());
             } catch (error) {
                 console.error('Error fetching prisoners:', error);
             }
@@ -41,15 +41,10 @@ function VisitationRequest() {
         };
 
         try {
-            const response = await axios.post('/api/visitation-request/request', postData);
-
-            if (response.status === 201) {
-                setMessage({ text: 'Visitation request submitted successfully!', type: 'success' });
-                setPrisonerId('');
-                setVisitDate('');
-            } else {
-                setMessage({ text: 'Error: ' + response.data.message, type: 'error' });
-            }
+            await requestVisit(postData);
+            setMessage({ text: 'Visitation request submitted successfully!', type: 'success' });
+            setPrisonerId('');
+            setVisitDate('');
         } catch (error) {
             setMessage({ text: 'Error: ' + (error.response?.data?.message || error.message), type: 'error' });
         }

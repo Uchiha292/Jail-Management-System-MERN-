@@ -1,7 +1,7 @@
 // components/RoleSelectionRegister.jsx
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import axios from 'axios';
+import { getSetupStatus } from '../../api/wardens';
 import '../../styles/RoleSelection.css';
 
 // Only visitors can sign themselves up. Staff accounts are created by a warden:
@@ -11,9 +11,8 @@ const RoleSelectionRegister = () => {
   const [needsFirstWarden, setNeedsFirstWarden] = useState(false);
 
   useEffect(() => {
-    axios
-      .get('/api/warden/setup-status')
-      .then((response) => setNeedsFirstWarden(response.data.needsFirstWarden))
+    getSetupStatus()
+      .then((data) => setNeedsFirstWarden(data.needsFirstWarden))
       .catch(() => setNeedsFirstWarden(false));
   }, []);
 

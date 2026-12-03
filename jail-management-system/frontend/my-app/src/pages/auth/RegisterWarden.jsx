@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { getSetupStatus, addWarden } from '../../api/wardens';
 import { useNavigate } from 'react-router-dom';
 import '../../styles/RegisterVisitor.css';
 import BackButton from '../../components/BackButton';
@@ -24,9 +24,8 @@ const RegisterWarden = () => {
 
   useEffect(() => {
     if (isWarden) return;
-    axios
-      .get('/api/warden/setup-status')
-      .then((response) => setCanRegister(response.data.needsFirstWarden))
+    getSetupStatus()
+      .then((data) => setCanRegister(data.needsFirstWarden))
       .catch(() => setCanRegister(false));
   }, [isWarden]);
 
@@ -53,9 +52,9 @@ const RegisterWarden = () => {
 
       // Allowed without a login only for the very first warden; after that the
       // logged-in warden's token (added automatically) is required.
-      const response = await axios.post('/api/warden/add', wardenData); // Backend endpoint
+      const data = await addWarden(wardenData);
 
-      setSuccessMessage(response.data.message);
+      setSuccessMessage(data.message);
       setErrorMessage('');
 
       setFormData({

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import BackButton from "../../components/BackButton";
-import axios from "axios";
+import { getVisitHistory } from "../../api/visitationRequests";
 import "../../styles/VisitationHistory.css";
 import { getAuth } from "../../lib/auth";
 
@@ -13,10 +13,7 @@ const VisitationHistory = () => {
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const response = await axios.get(
-          `/api/visitation-request/history/${encodeURIComponent(visitorEmail)}`
-        );
-        setHistory(response.data);
+        setHistory(await getVisitHistory(visitorEmail));
         setLoading(false);
       } catch (err) {
         setError(

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import axios from 'axios';
+import { getPrisonerTransferHistory } from '../../api/transfers';
 import BackButton from '../../components/BackButton'; 
 import '../../styles/PrisonerTransfers.css'; 
 
@@ -14,8 +14,8 @@ const PrisonerTransfers = () => {
     setLoading(true);
     setError('');
     try {
-      const response = await axios.get(`/api/transfer/history/${encodeURIComponent(id)}`);
-      setTransfers(response.data.transfers || []);
+      const data = await getPrisonerTransferHistory(id);
+      setTransfers(data.transfers || []);
       setSearchedId(id);
     } catch (err) {
       setTransfers([]);

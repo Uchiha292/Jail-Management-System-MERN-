@@ -1,6 +1,5 @@
-// pages/PrisonerManager.jsx
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { getPrisoners, addPrisoner, updatePrisoner, deletePrisoner } from '../../api/prisoners';
 import '../../styles/PrisonerManager.css';
 
 const PrisonerManager = () => {
@@ -23,8 +22,7 @@ const PrisonerManager = () => {
   useEffect(() => {
     const fetchPrisoners = async () => {
       try {
-        const response = await axios.get('/api/prisoners'); // Use your backend route
-        setPrisoners(response.data);
+        setPrisoners(await getPrisoners());
       } catch (err) {
         setError('Failed to fetch prisoners.');
         console.error(err);
@@ -61,7 +59,7 @@ const PrisonerManager = () => {
   const handleDeleteClick = async (id) => {
     if (window.confirm('Are you sure you want to delete this prisoner?')) {
       try {
-        await axios.delete(`/api/prisoners/${id}`); // Use your backend route
+        await deletePrisoner(id);
         setPrisoners(prisoners.filter(p => p._id !== id));
       } catch (err) {
         setError('Failed to delete prisoner.');
@@ -76,15 +74,14 @@ const PrisonerManager = () => {
     setError(null);
 
     try {
-      let response;
       if (currentPrisoner) {
         // Update existing prisoner
-        response = await axios.put(`/api/prisoners/${currentPrisoner._id}`, formData); // Use your backend route
-        setPrisoners(prisoners.map(p => p._id === currentPrisoner._id ? response.data.prisoner : p));
+        const { prisoner } = await updatePrisoner(currentPrisoner._id, formData);
+        setPrisoners(prisoners.map(p => p._id === currentPrisoner._id ? prisoner : p));
       } else {
         // Add new prisoner
-        response = await axios.post('/api/prisoners/add', formData); // Use your backend route
-        setPrisoners([...prisoners, response.data.prisoner]);
+        const { prisoner } = await addPrisoner(formData);
+        setPrisoners([...prisoners, prisoner]);
       }
       setIsFormOpen(false);
     } catch (err) {

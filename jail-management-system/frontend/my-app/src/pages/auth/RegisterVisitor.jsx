@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import axios from 'axios';
+import { registerVisitor, googleSignIn } from '../../api/visitors';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { useNavigate } from 'react-router-dom';
 import '../../styles/RegisterVisitor.css';
@@ -42,10 +42,10 @@ const RegisterVisitor = () => {
     }
 
     try {
-      const response = await axios.post('/api/visitors/register', formData);
-      setSuccessMessage(response.data.message);
+      const data = await registerVisitor(formData);
+      setSuccessMessage(data.message);
       setErrorMessage('');
-      setAuth({ token: response.data.token, role: 'visitor', user: response.data.visitor });
+      setAuth({ token: data.token, role: 'visitor', user: data.visitor });
 
       setFormData({
         name: '',
@@ -68,8 +68,8 @@ const RegisterVisitor = () => {
   // answers 404 with the Google name and email, which we put into the form.
   const handleGoogleSuccess = async ({ credential }) => {
     try {
-      const response = await axios.post('/api/visitors/google', { credential });
-      setAuth({ token: response.data.token, role: 'visitor', user: response.data.visitor });
+      const signedIn = await googleSignIn(credential);
+      setAuth({ token: signedIn.token, role: 'visitor', user: signedIn.visitor });
       navigate('/home');
     } catch (error) {
       const data = error.response?.data;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import axios from 'axios';
+import { addGuideline, updateGuideline } from '../../api/guidelines';
 import BackButton from '../../components/BackButton';
 import '../../styles/ManageGuidelines.css';
 
@@ -18,11 +18,11 @@ const ManageGuidelines = () => {
   const handleAddGuideline = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.post('/api/guidelines', {
+      const data = await addGuideline({
         title: addTitle,
         description: addDescription,
       });
-      setMessage(response.data.message);
+      setMessage(data.message);
       setAddTitle('');
       setAddDescription('');
     } catch (err) {
@@ -33,11 +33,11 @@ const ManageGuidelines = () => {
   const handleUpdateGuideline = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.put(`/api/guidelines/${guidelineId}`, {
+      const data = await updateGuideline(guidelineId, {
         title: updateTitle,
         description: updateDescription,
       });
-      setMessage(response.data.message);
+      setMessage(data.message);
       setGuidelineId('');
       setUpdateTitle('');
       setUpdateDescription('');

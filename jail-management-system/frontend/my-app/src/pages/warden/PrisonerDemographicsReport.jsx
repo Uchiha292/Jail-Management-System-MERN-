@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { getPrisonerDemographicsReport } from '../../api/reports';
 import BackButton from '../../components/BackButton';
 import '../../styles/PrisonerDemographicsReport.css';
 
@@ -11,8 +11,7 @@ const PrisonerDemographicsReport = () => {
   useEffect(() => {
     const fetchDemographics = async () => {
       try {
-        const response = await axios.get('/api/warden-report/prisoner-demographics');
-        setDemographics(response.data);
+        setDemographics(await getPrisonerDemographicsReport());
         setLoading(false);
       } catch {
         setError('An error occurred while fetching prisoner demographics.');

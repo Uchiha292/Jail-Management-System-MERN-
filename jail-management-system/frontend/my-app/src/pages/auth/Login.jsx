@@ -1,27 +1,29 @@
 import { useState } from 'react';
-import axios from 'axios';
+import { loginVisitor } from '../../api/visitors';
+import { loginJailer } from '../../api/jailers';
+import { loginWarden } from '../../api/wardens';
 import BackButton from '../../components/BackButton';
 import { useNavigate, useParams } from 'react-router-dom';
 import { setAuth } from '../../lib/auth';
 import '../../styles/LoginVisitor.css';
 
-// Per-role login endpoint, where to go afterwards, and which key of the
+// Per-role login request, where to go afterwards, and which key of the
 // response holds the user's details.
 const LOGIN_CONFIG = {
   warden: {
-    endpoint: '/api/warden/login',
+    login: loginWarden,
     redirectPath: '/warden/home',
     userKey: 'warden',
     title: 'Warden Login',
   },
   jailer: {
-    endpoint: '/api/jailer/login',
+    login: loginJailer,
     redirectPath: '/jailer/home',
     userKey: 'jailer',
     title: 'Jailer Login',
   },
   visitor: {
-    endpoint: '/api/visitors/login',
+    login: loginVisitor,
     redirectPath: '/home',
     userKey: 'visitor',
     title: 'Visitor Login',
@@ -62,11 +64,11 @@ const Login = () => {
     setErrorMessage(''); // Clear previous errors
 
     try {
-      const response = await axios.post(config.endpoint, formData);
+      const data = await config.login(formData);
       setAuth({
-        token: response.data.token,
+        token: data.token,
         role: userType,
-        user: response.data[config.userKey],
+        user: data[config.userKey],
       });
       navigate(config.redirectPath);
     } catch (error) {

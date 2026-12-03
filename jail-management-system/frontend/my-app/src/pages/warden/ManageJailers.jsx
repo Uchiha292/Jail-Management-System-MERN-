@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import { getJailers, addJailer, updateJailer, changeJailerStatus } from '../../api/jailers';
 import BackButton from '../../components/BackButton';
 import '../../styles/ManageJailers.css';
 
@@ -34,8 +34,7 @@ const ManageJailers = () => {
   // Fetch all jailers
   const fetchJailers = useCallback(async () => {
     try {
-      const response = await axios.get('/api/jailer');
-      setJailers(response.data);
+      setJailers(await getJailers());
     } catch (err) {
       setError(`Error fetching jailers: ${errorText(err)}`);
       setMessage('');
@@ -50,12 +49,12 @@ const ManageJailers = () => {
   const handleAddJailer = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.post('/api/jailer/add', {
+      const data = await addJailer({
         name: addName,
         email: addEmail,
         password: addPassword,
       });
-      showMessage(response.data.message);
+      showMessage(data.message);
       setAddName('');
       setAddEmail('');
       setAddPassword('');
@@ -89,8 +88,8 @@ const ManageJailers = () => {
     if (updatePassword) updates.password = updatePassword;
 
     try {
-      const response = await axios.put(`/api/jailer/${jailerId}`, updates);
-      showMessage(response.data.message);
+      const data = await updateJailer(jailerId, updates);
+      showMessage(data.message);
       handleCancelEdit();
       fetchJailers(); // Re-fetch jailers after update
     } catch (err) {
@@ -104,8 +103,8 @@ const ManageJailers = () => {
     if (!window.confirm(`Are you sure you want to ${action} this jailer?`)) return;
 
     try {
-      const response = await axios.patch(`/api/jailer/${jailer._id}/${action}`);
-      showMessage(response.data.message);
+      const data = await changeJailerStatus(jailer._id, action);
+      showMessage(data.message);
       fetchJailers();
     } catch (err) {
       showError(`Error toggling jailer status: ${errorText(err)}`);
