@@ -23,9 +23,9 @@ const ApproveVisitationRequest= async (req, res) => {
       GivenCell.status="Approved";
       await GivenCell.save();
 
-    res.status(200).json({message: "Prisoner Sucessfully added to cell", GivenCell });
+    res.status(200).json({message: "Visitation request approved", GivenCell });
   } catch (error) {
-    res.status(500).json({ message: "Error updating cell", error });
+    res.status(500).json({ message: "Error approving visitation request", error });
   }
 };
   
@@ -41,9 +41,9 @@ const DenyVisitationRequest= async (req, res) => {
       GivenCell.status="Denied";
       await GivenCell.save();
 
-    res.status(200).json({message: "Prisoner Sucessfully added to cell", GivenCell });
+    res.status(200).json({message: "Visitation request denied", GivenCell });
   } catch (error) {
-    res.status(500).json({ message: "Error updating cell", error });
+    res.status(500).json({ message: "Error denying visitation request", error });
   }
 };
 

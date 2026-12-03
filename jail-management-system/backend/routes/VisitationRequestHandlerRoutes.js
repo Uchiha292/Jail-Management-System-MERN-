@@ -4,7 +4,7 @@ const {
   getAllVisitationRequest,
   ApproveVisitationRequest,
   DenyVisitationRequest,
-} = require("../controllers/visitationController");
+} = require("../controllers/VisitorRequestController");
 
 router.get("/", getAllVisitationRequest);
 

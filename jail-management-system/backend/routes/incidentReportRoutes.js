@@ -5,7 +5,7 @@ const {
   AddIncident,
   updateIncident,
   deleteIncident,
-} = require("../controllers/incidentController");
+} = require("../controllers/IncidentReportController");
 
 router.get("/", getAllIncidents);
 
