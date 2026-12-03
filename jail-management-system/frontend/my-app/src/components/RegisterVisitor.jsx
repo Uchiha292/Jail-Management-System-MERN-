@@ -3,6 +3,7 @@ import axios from 'axios';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { useNavigate } from 'react-router-dom';
 import '../styles/RegisterVisitor.css';
+import { setAuth } from '../auth';
 import BackButton from '../components/BackButton';
 
 const RegisterVisitor = () => {
@@ -38,13 +39,9 @@ const RegisterVisitor = () => {
 
     try {
       const response = await axios.post('http://localhost:5000/api/visitors/register', formData);
-      const visitorData = response.data.visitor;
-      const token = response.data.token;
-
       setSuccessMessage(response.data.message);
       setErrorMessage('');
-      localStorage.setItem('token', token);
-      localStorage.setItem('visitorData', JSON.stringify(visitorData));
+      setAuth({ token: response.data.token, role: 'visitor', user: response.data.visitor });
 
       setFormData({
         name: '',
@@ -126,16 +123,11 @@ const RegisterVisitor = () => {
           <div className="google-register">
             <p>Or Register with</p>
             <GoogleLogin
-              onSuccess={(response) => {
-                const visitorData = response.credential;
-                const token = response.token;
-
-                localStorage.setItem('token', token);
-                localStorage.setItem('visitorData', JSON.stringify(visitorData));
-
-                setSuccessMessage('Google registration successful!');
-                setErrorMessage('');
-                navigate('/home');
+              onSuccess={() => {
+                // The backend doesn't verify Google sign-ins yet, so there is no
+                // account or token to log in with. Don't pretend it worked.
+                setErrorMessage('Google sign-up is not available yet. Please register with the form above.');
+                setSuccessMessage('');
               }}
               onError={() => {
                 setErrorMessage('Google registration failed. Please try again.');

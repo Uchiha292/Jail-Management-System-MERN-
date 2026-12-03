@@ -28,13 +28,13 @@ import GenerateReports from './pages/GenerateReports';
 import IncidentFreqReport from './pages/IncidentFreqReport';
 import PrisonerDemoReports from './pages/PrisonerDemReports';
 import ManageGuidelines from './pages/ManageGuidlines';
+import ProtectedRoute from './components/ProtectedRoute';
 
 function App() {
     return (
         <Router>
             <Routes>
                 <Route path="/" element={<LandingPage />} />
-                <Route path="/home" element={<HomePage />} />
 
                 {/* General Registration and Login Routes */}
                 <Route path="/register" element={<RoleSelectionRegister />} />
@@ -53,29 +53,37 @@ function App() {
                 <Route path="/login/warden" element={<Login />} />
                 <Route path="/login/jailer" element={<Login />} /> */}
 
-                {/* Visitor Panel Routes */}
-                <Route path="/visitation-request" element={<VisitationRequest />} />
-                <Route path="/visitation-history" element={<VisitationHistory />} />
+                {/* Guidelines are public, like the API behind them */}
                 <Route path="/guidelines" element={<GuidelinesPage />} />
 
+                {/* Visitor Panel Routes */}
+                <Route element={<ProtectedRoute roles={['visitor']} />}>
+                    <Route path="/home" element={<HomePage />} />
+                    <Route path="/visitation-request" element={<VisitationRequest />} />
+                    <Route path="/visitation-history" element={<VisitationHistory />} />
+                </Route>
+
                 {/* Warden Panel Routes */}
-                <Route path="/warden/home" element={<WardenHome />} />
-                <Route path="/warden/manage-transfers" element={<ManageTransfers />} />
-                <Route path="/warden/manage-transfers/history" element={<AllTransfers />} />
-                <Route path="/warden/manage-transfers/history/:id" element={<PrisonerTransfers />} />
-                <Route path="/warden/manage-transfers/pending" element={<PendingTransfers />} />
-                <Route path="/warden/reports" element={<GenerateReports />} />
-                <Route path="/warden/report/incident-frequency" element={<IncidentFreqReport />} />
-                <Route path="/warden/report/prisoner-demographics" element={<PrisonerDemoReports />} />
-                <Route path="/warden/manage-guidelines" element={<ManageGuidelines />} />
+                <Route element={<ProtectedRoute roles={['warden']} />}>
+                    <Route path="/warden/home" element={<WardenHome />} />
+                    <Route path="/warden/manage-transfers" element={<ManageTransfers />} />
+                    <Route path="/warden/manage-transfers/history" element={<AllTransfers />} />
+                    <Route path="/warden/manage-transfers/history/:id" element={<PrisonerTransfers />} />
+                    <Route path="/warden/manage-transfers/pending" element={<PendingTransfers />} />
+                    <Route path="/warden/reports" element={<GenerateReports />} />
+                    <Route path="/warden/report/incident-frequency" element={<IncidentFreqReport />} />
+                    <Route path="/warden/report/prisoner-demographics" element={<PrisonerDemoReports />} />
+                    <Route path="/warden/manage-guidelines" element={<ManageGuidelines />} />
+                </Route>
 
-                {/* Jailer Panel Routes */}
-
-                   <Route path="/jailer/home" element={<JailerHomePage />} />
-                <Route path="/prisoner-manager" element={<PrisonerManager />} />
-                <Route path="/visitation-handle" element={<VisitationHandle />} />
-                <Route path="/incident-reports" element={<IncidentReports />} />
-                <Route path="/cell-manager" element={<CellManager />} />
+                {/* Jailer Panel Routes (wardens may use them too, matching the API) */}
+                <Route element={<ProtectedRoute roles={['jailer', 'warden']} />}>
+                    <Route path="/jailer/home" element={<JailerHomePage />} />
+                    <Route path="/prisoner-manager" element={<PrisonerManager />} />
+                    <Route path="/visitation-handle" element={<VisitationHandle />} />
+                    <Route path="/incident-reports" element={<IncidentReports />} />
+                    <Route path="/cell-manager" element={<CellManager />} />
+                </Route>
             </Routes>
         </Router>
     );

@@ -3,17 +3,20 @@ const VisitationRequest = require("../models/VisitationRequest"); // Adjust the 
 const Visitor = require("../models/Visitor"); // Assuming you have a Visitor model
 const Prisoner = require("../models/Prisoner"); // Assuming you have a Prisoner model
 const express = require('express');
+const { requireRole, STAFF, ROLES } = require("../middleware/authMiddleware");
 
 const router = express.Router();  // This initializes the router
 
 // Function to validate ObjectId
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-router.post("/request", async (req, res) => {
-  const { visitorEmail, prisonerId, visitDate } = req.body;
+// A signed-in visitor requests a visit for themselves. The visitor comes from
+// the login token, not the request body, so nobody can book on someone else's behalf.
+router.post("/request", requireRole(ROLES.VISITOR), async (req, res) => {
+  const { prisonerId, visitDate } = req.body;
 
   // Ensure all required fields are provided
-  if (!visitorEmail || !prisonerId || !visitDate) {
+  if (!prisonerId || !visitDate) {
     return res.status(400).json({ message: "Missing required fields." });
   }
 
@@ -22,12 +25,9 @@ router.post("/request", async (req, res) => {
   }
 
   try {
-    // Check if the visitor with the given email exists
-    const visitor = await Visitor.findOne({ email: visitorEmail });
+    const visitor = await Visitor.findById(req.user.id);
     if (!visitor) {
-      return res
-        .status(404)
-        .json({ message: "Visitor not found with the provided email." });
+      return res.status(404).json({ message: "Visitor account not found." });
     }
 
     // Check if the prisoner exists
@@ -61,7 +61,8 @@ router.post("/request", async (req, res) => {
 
 
 // GET request to fetch all visitation requests
-router.get("/requests", async (req, res) => {
+// Managing requests is a staff job
+router.get("/requests", requireRole(...STAFF), async (req, res) => {
   try {
     const requests = await VisitationRequest.find();
     res.status(200).json(requests);
@@ -73,7 +74,7 @@ router.get("/requests", async (req, res) => {
 });
 
 // GET request to fetch a visitation request by ID
-router.get("/requests/:id", async (req, res) => {
+router.get("/requests/:id", requireRole(...STAFF), async (req, res) => {
   const { id } = req.params;
 
   // Validate the ID format
@@ -97,7 +98,7 @@ router.get("/requests/:id", async (req, res) => {
 });
 
 // PUT request to update the status of a visitation request
-router.put("/requests/:id", async (req, res) => {
+router.put("/requests/:id", requireRole(...STAFF), async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
 
@@ -129,7 +130,7 @@ router.put("/requests/:id", async (req, res) => {
 });
 
 // DELETE request to remove a visitation request by ID
-router.delete("/requests/:id", async (req, res) => {
+router.delete("/requests/:id", requireRole(...STAFF), async (req, res) => {
   const { id } = req.params;
 
   // Validate the ID format
@@ -153,14 +154,20 @@ router.delete("/requests/:id", async (req, res) => {
       .status(500)
       .json({ message: "An error occurred.", error: error.message });
   }
-});// GET request to fetch visitation history by visitor CNIC
-// GET request to fetch visitation history by visitor email
-router.get("/history/:visitorEmail", async (req, res) => {
+});
+
+// GET request to fetch visitation history by visitor email.
+// Visitors may only see their own history; staff may look up anyone's.
+router.get("/history/:visitorEmail", requireRole(ROLES.VISITOR, ...STAFF), async (req, res) => {
   const { visitorEmail } = req.params;
 
   // Validate the visitor email format (you can add custom validation logic if needed)
   if (!visitorEmail) {
     return res.status(400).json({ message: "Visitor email is required." });
+  }
+
+  if (req.user.role === ROLES.VISITOR && req.user.email !== visitorEmail) {
+    return res.status(403).json({ message: "You can only view your own visitation history." });
   }
 
   try {

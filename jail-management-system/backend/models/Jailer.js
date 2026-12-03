@@ -20,5 +20,13 @@ const jailerSchema = new mongoose.Schema({
   },
 });
 
+// Never send password hashes to clients, whichever route returns this document.
+jailerSchema.set("toJSON", {
+  transform: (doc, ret) => {
+    delete ret.password;
+    return ret;
+  },
+});
+
 const Jailer = mongoose.model('Jailer', jailerSchema);
 module.exports = Jailer;

@@ -1,14 +1,16 @@
 const express = require("express");
 const Visitor = require("../models/Visitor"); // Import the Visitor model
 const { registerVisitor, loginVisitor } = require("../controllers/visitorController"); // Import the registerVisitor controller
+const { requireRole, STAFF, ROLES } = require("../middleware/authMiddleware");
+const mongoose = require("mongoose");
 const router = express.Router();
 
 // Route to register a new visitor
 router.post("/register", registerVisitor);
 router.post("/login", loginVisitor);
 
-// Route to get all visitors
-router.get("/", async (req, res) => {
+// Route to get all visitors (staff only; password hashes are never returned)
+router.get("/", requireRole(...STAFF), async (req, res) => {
   try {
     const visitors = await Visitor.find(); // Fetch all visitors from the database
     res.status(200).json(visitors);
@@ -18,12 +20,11 @@ router.get("/", async (req, res) => {
   }
 });
 
-// Route to get a specific visitor by ID
-router.get("/:id", async (req, res) => {
-  const { id } = req.params;
-
+// The signed-in visitor's own profile. Must be declared before "/:id",
+// otherwise Express would treat "me" as an ID.
+router.get("/me", requireRole(ROLES.VISITOR), async (req, res) => {
   try {
-    const visitor = await Visitor.findById(id); // Find visitor by ID
+    const visitor = await Visitor.findById(req.user.id);
     if (!visitor) {
       return res.status(404).json({ message: "Visitor not found" });
     }
@@ -33,9 +34,17 @@ router.get("/:id", async (req, res) => {
     res.status(500).json({ message: "Failed to retrieve visitor", error: error.message });
   }
 });
-router.get("/me",  async (req, res) => {
+
+// Route to get a specific visitor by ID (staff only)
+router.get("/:id", requireRole(...STAFF), async (req, res) => {
+  const { id } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ message: "Invalid visitor ID format" });
+  }
+
   try {
-    const visitor = await Visitor.findById(req.user.id); // Assuming the token payload includes `id`
+    const visitor = await Visitor.findById(id); // Find visitor by ID
     if (!visitor) {
       return res.status(404).json({ message: "Visitor not found" });
     }

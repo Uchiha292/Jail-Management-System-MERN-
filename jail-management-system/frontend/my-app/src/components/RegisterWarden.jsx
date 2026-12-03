@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import '../styles/RegisterVisitor.css'; // Reuse existing styles if similar
 import BackButton from '../components/BackButton';
+import { getAuth } from '../auth';
 
 const RegisterWarden = () => {
   const [formData, setFormData] = useState({
@@ -38,14 +39,12 @@ const RegisterWarden = () => {
       // Prepare data excluding confirmPassword
       const { confirmPassword, ...wardenData } = formData;
 
+      // Allowed without a login only for the very first warden; after that the
+      // logged-in warden's token (added automatically) is required.
       const response = await axios.post('http://localhost:5000/api/warden/add', wardenData); // Backend endpoint
-      const wardenDataResponse = response.data.warden; // Extract warden object
-      const token = response.data.token; // Extract token
 
       setSuccessMessage(response.data.message);
       setErrorMessage('');
-      localStorage.setItem('wardenToken', token); // Store warden token
-      localStorage.setItem('wardenData', JSON.stringify(wardenDataResponse)); // Store warden data
 
       setFormData({
         name: '',
@@ -54,8 +53,11 @@ const RegisterWarden = () => {
         confirmPassword: ''
       });
 
-      // Redirect warden to their home page after successful registration
-      navigate('/warden/home'); // This is the warden's panel home
+      // First-time setup: the new warden now logs in. A warden adding a
+      // colleague stays on this page, still logged in as themselves.
+      if (getAuth().role !== 'warden') {
+        navigate('/login/warden');
+      }
     } catch (error) {
       console.error("Warden registration error:", error);
       setErrorMessage(error.response?.data?.message || 'An error occurred during registration.');

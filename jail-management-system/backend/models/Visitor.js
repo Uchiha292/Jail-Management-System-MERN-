@@ -29,6 +29,14 @@ const visitorSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Never send password hashes to clients, whichever route returns this document.
+visitorSchema.set("toJSON", {
+  transform: (doc, ret) => {
+    delete ret.password;
+    return ret;
+  },
+});
+
 const Visitor = mongoose.model("Visitor", visitorSchema);
 
 module.exports = Visitor;
