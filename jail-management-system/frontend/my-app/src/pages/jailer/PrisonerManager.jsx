@@ -1,15 +1,20 @@
 import { useState, useEffect } from 'react';
 import { getPrisoners, addPrisoner, updatePrisoner, deletePrisoner } from '../../api/prisoners';
+import ActionError from '../../components/ActionError';
 import '../../styles/PrisonerManager.css';
 
 const PrisonerManager = () => {
   const [prisoners, setPrisoners] = useState([]);
+  // Loading the list: only a failure here replaces the page.
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  // A failed add/edit/delete is shown on the page, which stays usable.
+  const [actionError, setActionError] = useState(null);
+  const [saving, setSaving] = useState(false);
 
-  // State for Add/Edit form
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [currentPrisoner, setCurrentPrisoner] = useState(null);
+  // The form: null = closed, { prisoner: null } = adding, { prisoner } = editing that prisoner
+  const [form, setForm] = useState(null);
+  const currentPrisoner = form?.prisoner ?? null;
   const [formData, setFormData] = useState({
     name: '',
     age: '',
@@ -24,7 +29,7 @@ const PrisonerManager = () => {
       try {
         setPrisoners(await getPrisoners());
       } catch (err) {
-        setError('Failed to fetch prisoners.');
+        setLoadError('Failed to fetch prisoners.');
         console.error(err);
       } finally {
         setLoading(false);
@@ -39,13 +44,14 @@ const PrisonerManager = () => {
   };
 
   const handleAddClick = () => {
-    setCurrentPrisoner(null);
+    setActionError(null);
     setFormData({ name: '', age: '', crime: '', sentenceDuration: '', cellNumber: '' });
-    setIsFormOpen(true);
+    setForm({ prisoner: null });
   };
 
   const handleEditClick = (prisoner) => {
-    setCurrentPrisoner(prisoner);
+    setActionError(null);
+    setForm({ prisoner });
     setFormData({
       name: prisoner.name,
       age: prisoner.age,
@@ -53,16 +59,16 @@ const PrisonerManager = () => {
       sentenceDuration: prisoner.sentenceDuration,
       cellNumber: prisoner.cellNumber
     });
-    setIsFormOpen(true);
   };
 
   const handleDeleteClick = async (id) => {
     if (window.confirm('Are you sure you want to delete this prisoner?')) {
+      setActionError(null);
       try {
         await deletePrisoner(id);
         setPrisoners(prisoners.filter(p => p._id !== id));
       } catch (err) {
-        setError('Failed to delete prisoner.');
+        setActionError(err.response?.data?.message || 'Failed to delete prisoner.');
         console.error(err);
       }
     }
@@ -70,8 +76,8 @@ const PrisonerManager = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError(null);
+    setSaving(true);
+    setActionError(null);
 
     try {
       if (currentPrisoner) {
@@ -83,33 +89,36 @@ const PrisonerManager = () => {
         const { prisoner } = await addPrisoner(formData);
         setPrisoners([...prisoners, prisoner]);
       }
-      setIsFormOpen(false);
+      setForm(null);
     } catch (err) {
-      // The server explains cell problems, e.g. "Cell A-1 is full".
-      setError(err.response?.data?.message || (currentPrisoner ? 'Failed to update prisoner.' : 'Failed to add prisoner.'));
+      // The form stays open with what was typed; the server explains cell
+      // problems, e.g. "Cell A-1 is full".
+      setActionError(err.response?.data?.message || (currentPrisoner ? 'Failed to update prisoner.' : 'Failed to add prisoner.'));
       console.error(err);
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
   const handleCancel = () => {
-    setIsFormOpen(false);
-    setCurrentPrisoner(null);
+    setForm(null);
+    setActionError(null);
   };
 
   if (loading) return <div>Loading prisoners...</div>;
-  if (error) return <div>Error: {error}</div>;
+  if (loadError) return <div>Error: {loadError}</div>;
 
   return (
     <div className="prisoner-manager">
       <h1>Prisoner Management</h1>
       <button onClick={handleAddClick} className="btn btn-primary">Add Prisoner</button>
+      {!form && <ActionError message={actionError} onDismiss={() => setActionError(null)} />}
 
-      {isFormOpen && (
+      {form && (
         <div className="form-overlay">
           <form onSubmit={handleSubmit} className="prisoner-form">
             <h2>{currentPrisoner ? 'Edit Prisoner' : 'Add New Prisoner'}</h2>
+            <ActionError message={actionError} onDismiss={() => setActionError(null)} />
             <input
               type="text"
               name="name"
@@ -150,7 +159,9 @@ const PrisonerManager = () => {
               onChange={handleInputChange}
             />
             <div className="form-buttons">
-              <button type="submit" className="btn btn-success">{currentPrisoner ? 'Update' : 'Add'}</button>
+              <button type="submit" className="btn btn-success" disabled={saving}>
+                {saving ? 'Saving...' : currentPrisoner ? 'Update' : 'Add'}
+              </button>
               <button type="button" onClick={handleCancel} className="btn btn-secondary">Cancel</button>
             </div>
           </form>
