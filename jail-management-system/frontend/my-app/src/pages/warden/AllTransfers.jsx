@@ -50,7 +50,7 @@ const AllTransferHistory = () => {
                 <td>{transfer.fromFacility}</td>
                 <td>{transfer.toFacility}</td>
                 <td>{new Date(transfer.transferDate).toLocaleDateString()}</td>
-                <td>{transfer.approved ? 'Approved' : 'Pending'}</td>
+                <td>{transfer.status}</td>
               </tr>
             ))}
           </tbody>

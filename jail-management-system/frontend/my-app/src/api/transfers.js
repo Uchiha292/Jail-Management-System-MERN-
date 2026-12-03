@@ -11,3 +11,6 @@ export const getPendingTransfers = () => axios.get('/api/transfer/unapproved-tra
 
 export const approveTransfer = (transferId) =>
   axios.put(`/api/transfer/unapproved-transfers/approve/${transferId}`).then(body);
+
+export const rejectTransfer = (transferId) =>
+  axios.put(`/api/transfer/unapproved-transfers/reject/${transferId}`).then(body);

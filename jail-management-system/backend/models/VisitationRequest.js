@@ -2,6 +2,14 @@ const mongoose = require('mongoose');
 
 const VISIT_STATUSES = ['Pending', 'Approved', 'Denied'];
 
+// Which status a request may move to from each status. A request starts
+// Pending and is decided once; Approved and Denied are final.
+const NEXT_STATUSES = {
+  Pending: ['Approved', 'Denied'],
+  Approved: [],
+  Denied: [],
+};
+
 const VisitationRequestSchema = new mongoose.Schema({
   visitorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Visitor', required: true },
   prisonerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Prisoner', required: true },
@@ -10,6 +18,50 @@ const VisitationRequestSchema = new mongoose.Schema({
   requestDate: { type: Date, default: Date.now },
 });
 
+// Start of today (UTC). Visit dates come from a date picker as midnight UTC,
+// so a visit dated today is not "in the past" until tomorrow.
+const startOfToday = () => {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  return today;
+};
+
+class VisitTransitionError extends Error {
+  constructor(status, message, request) {
+    super(message);
+    this.status = status;
+    this.request = request; // the request as it now stands, when there is one
+  }
+}
+
+// Moves request `id` to `status`, only if NEXT_STATUSES allows it from the
+// status the request has *now*. The check and the write are one database
+// operation, so two staff deciding the same request at once cannot both win.
+// A visit whose date has passed can still be denied, but not approved.
+// Throws VisitTransitionError: 404 no such request, 409 not allowed from its current status.
+VisitationRequestSchema.statics.decide = async function (id, status) {
+  const from = Object.keys(NEXT_STATUSES).filter((s) => NEXT_STATUSES[s].includes(status));
+  const filter = { _id: id, status: { $in: from } };
+  if (status === 'Approved') {
+    filter.visitDate = { $gte: startOfToday() };
+  }
+
+  const updated = await this.findOneAndUpdate(filter, { status }, { new: true, runValidators: true });
+  if (updated) return updated;
+
+  const current = await this.findById(id);
+  if (!current) {
+    throw new VisitTransitionError(404, 'Visitation request not found.');
+  }
+  if (!NEXT_STATUSES[current.status]?.includes(status)) {
+    throw new VisitTransitionError(409, `This request is already ${current.status}.`, current);
+  }
+  throw new VisitTransitionError(409, 'The visit date has passed, so this request can only be denied.', current);
+};
+
 const VisitationRequest = mongoose.model('VisitationRequest', VisitationRequestSchema);
 module.exports = VisitationRequest;
 module.exports.VISIT_STATUSES = VISIT_STATUSES;
+module.exports.NEXT_STATUSES = NEXT_STATUSES;
+module.exports.VisitTransitionError = VisitTransitionError;
+module.exports.startOfToday = startOfToday;

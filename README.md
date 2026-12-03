@@ -27,7 +27,7 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
 - **Visitation Management:** Streamlined process for visitors to request visits and for staff to approve/deny them.
 - **Incident Reporting:** Tools for Jailers to document and track incidents.
 - **Cell Management:** Assign and reassign inmates to cells.
-- **Transfer Management:** Oversee and approve inmate transfers (Warden).
+- **Transfer Management:** Oversee, approve or reject inmate transfers (Warden).
 - **Reporting:** Generate various reports for analytics and planning (Warden).
 
 ## Tech Stack
@@ -107,4 +107,4 @@ The frontend talks to `http://localhost:5000` by default. To use another backend
 
 ### Upgrading an existing database
 
-Databases created before the schema fixes may hold emails with capital letters (those accounts could no longer sign in) and prisoners whose `cellNumber` disagrees with the cell that lists them. From `backend`, run `npm run fix:data` to see what would change, then `npm run fix:data -- --apply` to change it. Anything it cannot decide by itself, such as two accounts whose emails differ only by case, is listed for you to fix by hand.
+Databases created before the schema fixes may hold emails with capital letters (those accounts could no longer sign in) prisoners whose `cellNumber` disagrees with the cell that lists them, and transfers saved with the old `approved` flag instead of a `status` (those do not show as pending until fixed). From `backend`, run `npm run fix:data` to see what would change, then `npm run fix:data -- --apply` to change it. Anything it cannot decide by itself, such as two accounts whose emails differ only by case, is listed for you to fix by hand.

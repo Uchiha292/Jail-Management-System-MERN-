@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getPendingTransfers, approveTransfer } from '../../api/transfers';
+import { getPendingTransfers, approveTransfer, rejectTransfer } from '../../api/transfers';
 import BackButton from '../../components/BackButton';
 import '../../styles/PendingTransfers.css';
 
@@ -23,17 +23,25 @@ const PendingTransfers = () => {
     fetchPendingTransfers();
   }, []);
 
-  const handleApprove = async (transferId) => {
-    const confirmApproval = window.confirm('Are you sure you want to approve this transfer?');
-    if (confirmApproval) {
-      try {
-        await approveTransfer(transferId);
-        setTransfers(transfers.filter(transfer => transfer._id !== transferId));
-      } catch {
-        setError('An error occurred while approving the transfer');
+  // Approving or rejecting takes the transfer off this list. If another warden
+  // decided it first, the server answers 409: it is no longer pending either.
+  const decide = async (transferId, send, verb) => {
+    if (!window.confirm(`Are you sure you want to ${verb} this transfer?`)) return;
+    try {
+      await send(transferId);
+      setTransfers((current) => current.filter(transfer => transfer._id !== transferId));
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setTransfers((current) => current.filter(transfer => transfer._id !== transferId));
+        alert(err.response.data?.message);
+        return;
       }
+      setError(`An error occurred while trying to ${verb} the transfer`);
     }
   };
+
+  const handleApprove = (transferId) => decide(transferId, approveTransfer, 'approve');
+  const handleReject = (transferId) => decide(transferId, rejectTransfer, 'reject');
 
   if (loading) return <p>Loading pending transfers...</p>;
   if (error) return <p className="error-text">{error}</p>;
@@ -64,6 +72,7 @@ const PendingTransfers = () => {
                 <td>{new Date(transfer.transferDate).toLocaleDateString()}</td>
                 <td>
                   <button onClick={() => handleApprove(transfer._id)} className="approve-button">Approve</button>
+                  <button onClick={() => handleReject(transfer._id)} className="reject-button">Reject</button>
                 </td>
               </tr>
             ))}

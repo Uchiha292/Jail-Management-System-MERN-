@@ -9,9 +9,13 @@
 //   2. Makes each prisoner's cellNumber match the cell whose list holds them
 //      (the cell list is the record; cellNumber is only a copy).
 //   3. Reports visitation requests whose status is not Pending/Approved/Denied.
+//   4. Gives transfers saved with the old `approved` flag a `status`
+//      (approved -> Approved, otherwise Pending) and moves `approvalDate` to
+//      `decisionDate`. Until this runs, old transfers do not show as pending.
 //
 // Anything it cannot decide on its own (two accounts that differ only by case,
-// a prisoner listed in two cells, an unknown status) is reported, not changed.
+// a prisoner listed in two cells, an unknown status, two pending transfers for
+// one prisoner) is reported, not changed.
 require("dotenv").config();
 const mongoose = require("mongoose");
 const Visitor = require("../models/Visitor");
@@ -20,6 +24,7 @@ const Warden = require("../models/Warden");
 const Prisoner = require("../models/Prisoner");
 const Cell = require("../models/Cell");
 const VisitationRequest = require("../models/VisitationRequest");
+const Transfer = require("../models/Transfer");
 
 const apply = process.argv.includes("--apply");
 const problems = [];
@@ -106,6 +111,40 @@ const checkVisitStatuses = async () => {
   }
 };
 
+const fixTransfers = async () => {
+  const all = await Transfer.find({}, { prisoner: 1, status: 1, approved: 1, approvalDate: 1 }).lean();
+  const statusOf = (t) => t.status ?? (t.approved ? "Approved" : "Pending");
+
+  // Only one transfer per prisoner may be Pending (the database enforces it),
+  // so prisoners with several are left for a person to decide.
+  const pendingByPrisoner = new Map();
+  for (const t of all) {
+    if (statusOf(t) !== "Pending") continue;
+    const key = String(t.prisoner);
+    pendingByPrisoner.set(key, [...(pendingByPrisoner.get(key) || []), t._id]);
+  }
+  const clashing = new Set();
+  for (const [prisoner, ids] of pendingByPrisoner) {
+    if (ids.length > 1) {
+      clashing.add(prisoner);
+      problems.push(
+        `prisoner ${prisoner} has ${ids.length} pending transfers (ids ${ids.join(", ")}). ` +
+          `Keep one: set the others' status to "Rejected" by hand, then run this again`
+      );
+    }
+  }
+
+  for (const transfer of all.filter((t) => t.status === undefined)) {
+    const status = statusOf(transfer);
+    if (status === "Pending" && clashing.has(String(transfer.prisoner))) continue; // reported above
+    const set = { status };
+    if (transfer.approved && transfer.approvalDate) set.decisionDate = transfer.approvalDate;
+    await change(`transfer ${transfer._id}: approved=${Boolean(transfer.approved)} -> status "${status}"`, () =>
+      Transfer.collection.updateOne({ _id: transfer._id }, { $set: set, $unset: { approved: "", approvalDate: "" } })
+    );
+  }
+};
+
 (async () => {
   if (!process.env.MONGO_URI) {
     console.error("MONGO_URI is not set (backend/.env).");
@@ -119,6 +158,7 @@ const checkVisitStatuses = async () => {
   await fixEmails(Warden, "warden");
   await fixCells();
   await checkVisitStatuses();
+  await fixTransfers();
 
   console.log(`\n${changes} change(s) ${apply ? "made" : "to make"}.`);
   if (problems.length > 0) {

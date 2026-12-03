@@ -4,7 +4,7 @@ const Visitor = require("../models/Visitor");
 const Prisoner = require("../models/Prisoner");
 const { ROLES } = require("../middleware/authMiddleware");
 
-const { VISIT_STATUSES } = VisitationRequest;
+const { VISIT_STATUSES, VisitTransitionError, startOfToday } = VisitationRequest;
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -23,6 +23,14 @@ const createRequest = async (req, res) => {
 
   if (!isValidObjectId(prisonerId)) {
     return res.status(400).json({ message: "Invalid prisoner ID format." });
+  }
+
+  const date = new Date(visitDate);
+  if (Number.isNaN(date.getTime())) {
+    return res.status(400).json({ message: "Invalid visit date." });
+  }
+  if (date < startOfToday()) {
+    return res.status(400).json({ message: "The visit date cannot be in the past." });
   }
 
   try {
@@ -91,6 +99,15 @@ const getHistoryByVisitorEmail = async (req, res) => {
 // Staff CRUD by ID (mounted at /api/visitation-request/requests)
 // ---------------------------------------------------------------------------
 
+// Sends the outcome of VisitationRequest.decide. On a 409 the body also
+// carries the request as it now stands, so the page can show its real status.
+const sendDecisionError = (res, error, fallbackMessage) => {
+  if (error instanceof VisitTransitionError) {
+    return res.status(error.status).json({ message: error.message, request: error.request });
+  }
+  return res.status(500).json({ message: fallbackMessage, error: error.message });
+};
+
 const getAllRequests = async (req, res) => {
   try {
     const requests = await VisitationRequest.find();
@@ -133,22 +150,15 @@ const updateRequestStatus = async (req, res) => {
   }
 
   try {
-    const updatedRequest = await VisitationRequest.findByIdAndUpdate(
-      id,
-      { status },
-      { new: true, runValidators: true }
-    );
-
-    if (!updatedRequest) {
-      return res.status(404).json({ message: "Visitation request not found." });
-    }
+    // Same rules as the review queue: only a Pending request can be decided.
+    const updatedRequest = await VisitationRequest.decide(id, status);
 
     res.status(200).json({
       message: "Visitation request updated successfully!",
       request: updatedRequest,
     });
   } catch (error) {
-    res.status(500).json({ message: "An error occurred.", error: error.message });
+    sendDecisionError(res, error, "An error occurred.");
   }
 };
 
@@ -191,23 +201,20 @@ const getAllRequestsWithDetails = async (req, res) => {
   }
 };
 
-// Set a request's status from the body's VisitationRequestID. The response
-// keeps the "GivenCell" key the frontend already reads.
+// Decide the pending request named by the body's VisitationRequestID. The
+// response keeps the "GivenCell" key the frontend already reads.
 const setStatusFromBody = (status, successMessage, errorMessage) => async (req, res) => {
+  const { VisitationRequestID } = req.body;
+
+  if (!isValidObjectId(VisitationRequestID)) {
+    return res.status(400).json({ message: "Invalid request ID format." });
+  }
+
   try {
-    const { VisitationRequestID } = req.body;
-
-    const request = await VisitationRequest.findById(VisitationRequestID);
-    if (!request) {
-      return res.status(404).json({ message: "Visitation Request not found" });
-    }
-
-    request.status = status;
-    await request.save();
-
+    const request = await VisitationRequest.decide(VisitationRequestID, status);
     res.status(200).json({ message: successMessage, GivenCell: request });
   } catch (error) {
-    res.status(500).json({ message: errorMessage, error });
+    sendDecisionError(res, error, errorMessage);
   }
 };
 
