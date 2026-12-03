@@ -1,0 +1,174 @@
+const mongoose = require("mongoose");
+const Prisoner = require("../models/Prisoner");
+const Cell = require("../models/Cell");
+const { assignCell, CellAssignmentError } = require("../services/cellAssignment");
+
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+// Add a new prisoner, optionally placing them in a cell
+const addPrisoner = async (req, res) => {
+  const { name, age, crime, sentenceDuration, cellNumber } = req.body;
+
+  if (!name || age === undefined || age === "" || !crime || !sentenceDuration) {
+    return res.status(400).json({
+      message: "These fields are required: name, age, crime and sentenceDuration.",
+    });
+  }
+
+  try {
+    // Check the cell before saving, so a bad cell number doesn't leave a
+    // prisoner behind. assignCell re-checks when it actually adds them.
+    if (cellNumber) {
+      const cell = await Cell.findOne({ cellNo: cellNumber });
+      if (!cell) {
+        return res.status(404).json({ message: `Cell ${cellNumber} does not exist` });
+      }
+      if (cell.prisoners.length >= cell.capacity) {
+        return res.status(400).json({ message: `Cell ${cellNumber} is full` });
+      }
+    }
+
+    const newPrisoner = new Prisoner({ name, age, crime, sentenceDuration });
+    await newPrisoner.save();
+
+    try {
+      await assignCell(newPrisoner, cellNumber);
+    } catch (error) {
+      await Prisoner.findByIdAndDelete(newPrisoner._id); // the cell filled up meanwhile
+      throw error;
+    }
+
+    res.status(201).json({
+      message: "Prisoner added successfully!",
+      prisoner: newPrisoner,
+    });
+  } catch (error) {
+    if (error instanceof CellAssignmentError) {
+      return res.status(error.status).json({ message: error.message });
+    }
+    if (error.name === "ValidationError") {
+      return res.status(400).json({ message: error.message });
+    }
+    res.status(500).json({
+      message: "An error occurred while adding the prisoner.",
+      error: error.message,
+    });
+  }
+};
+
+const getAllPrisoners = async (req, res) => {
+  try {
+    const prisoners = await Prisoner.find();
+    res.status(200).json(prisoners);
+  } catch (error) {
+    res.status(500).json({
+      message: "An error occurred while fetching prisoners.",
+      error: error.message,
+    });
+  }
+};
+
+const getPrisonerById = async (req, res) => {
+  const { id } = req.params;
+
+  if (!isValidObjectId(id)) {
+    return res.status(400).json({ message: "Invalid prisoner ID format." });
+  }
+
+  try {
+    const prisoner = await Prisoner.findById(id);
+
+    if (!prisoner) {
+      return res.status(404).json({ message: "Prisoner not found." });
+    }
+
+    res.status(200).json(prisoner);
+  } catch (error) {
+    res.status(500).json({
+      message: "An error occurred while fetching the prisoner.",
+      error: error.message,
+    });
+  }
+};
+
+const updatePrisoner = async (req, res) => {
+  const { id } = req.params;
+  const { name, age, crime, sentenceDuration, cellNumber } = req.body;
+
+  if (!isValidObjectId(id)) {
+    return res.status(400).json({ message: "Invalid prisoner ID format." });
+  }
+
+  try {
+    const prisoner = await Prisoner.findById(id);
+    if (!prisoner) {
+      return res.status(404).json({ message: "Prisoner not found." });
+    }
+
+    // Move cells first: if the new cell is full, nothing has changed yet.
+    // cellNumber is never written directly; assignCell keeps it matching.
+    if (cellNumber !== undefined) {
+      await assignCell(prisoner, cellNumber);
+    }
+
+    const updatedPrisoner = await Prisoner.findByIdAndUpdate(
+      id,
+      { name, age, crime, sentenceDuration },
+      { new: true, runValidators: true }
+    );
+
+    res.status(200).json({
+      message: "Prisoner updated successfully!",
+      prisoner: updatedPrisoner,
+    });
+  } catch (error) {
+    if (error instanceof CellAssignmentError) {
+      return res.status(error.status).json({ message: error.message });
+    }
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({ message: error.message });
+    }
+    res.status(500).json({
+      message: "An error occurred while updating the prisoner.",
+      error: error.message,
+    });
+  }
+};
+
+const deletePrisoner = async (req, res) => {
+  const { id } = req.params;
+
+  if (!isValidObjectId(id)) {
+    return res.status(400).json({ message: "Invalid prisoner ID format." });
+  }
+
+  try {
+    const deletedPrisoner = await Prisoner.findByIdAndDelete(id);
+
+    if (!deletedPrisoner) {
+      return res.status(404).json({ message: "Prisoner not found." });
+    }
+
+    // Free their place in any cell, otherwise the cell keeps counting them
+    // against its capacity. Transfers, incidents and visits are kept as history.
+    await Cell.updateMany({ prisoners: deletedPrisoner._id }, { $pull: { prisoners: deletedPrisoner._id } });
+
+    res.status(200).json({
+      message: "Prisoner deleted successfully!",
+      prisoner: deletedPrisoner,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "An error occurred while deleting the prisoner.",
+      error: error.message,
+    });
+  }
+};
+
+module.exports = {
+  addPrisoner,
+  getAllPrisoners,
+  getPrisonerById,
+  updatePrisoner,
+  deletePrisoner,
+};

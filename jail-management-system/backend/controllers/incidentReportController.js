@@ -1,4 +1,4 @@
-const Incident = require("../models/incident");
+const Incident = require("../models/Incident");
 const Prisoner = require("../models/Prisoner");
 
 const getAllIncidents = async (req, res) => {

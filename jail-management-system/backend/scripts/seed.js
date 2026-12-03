@@ -14,7 +14,7 @@ const Visitor = require("../models/Visitor");
 const Prisoner = require("../models/Prisoner");
 const Cell = require("../models/Cell");
 const Transfer = require("../models/Transfer");
-const Incident = require("../models/incident");
+const Incident = require("../models/Incident");
 const VisitationRequest = require("../models/VisitationRequest");
 const Guideline = require("../models/Guideline");
 

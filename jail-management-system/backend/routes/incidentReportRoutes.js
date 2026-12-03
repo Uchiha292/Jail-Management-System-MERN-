@@ -9,7 +9,7 @@ const {
   AddIncident,
   updateIncident,
   deleteIncident,
-} = require("../controllers/IncidentReportController");
+} = require("../controllers/incidentReportController");
 
 router.get("/", getAllIncidents);
 
