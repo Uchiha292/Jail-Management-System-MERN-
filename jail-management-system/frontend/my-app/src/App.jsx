@@ -4,7 +4,6 @@ import RoleSelectionRegister from './components/RoleSelectionRegister';
 import RoleSelectionLogin from './components/RoleSelectionLogin';
 import RegisterVisitor from './components/RegisterVisitor';
 import RegisterWarden from './components/RegisterWarden';
-import RegisterJailer from './components/RegisterJailer';
 import Login from './components/Login'; // The unified login component
 import LandingPage from './pages/LandingPage';
 import HomePage from './pages/HomePage';
@@ -28,6 +27,7 @@ import GenerateReports from './pages/GenerateReports';
 import IncidentFreqReport from './pages/IncidentFreqReport';
 import PrisonerDemoReports from './pages/PrisonerDemReports';
 import ManageGuidelines from './pages/ManageGuidlines';
+import ManageJailers from './pages/ManageJailers';
 import ProtectedRoute from './components/ProtectedRoute';
 
 function App() {
@@ -42,8 +42,8 @@ function App() {
 
                 {/* Specific Registration Routes */}
                 <Route path="/register/visitor" element={<RegisterVisitor />} />
+                {/* First-time setup, or a logged-in warden adding a colleague (the page checks which) */}
                 <Route path="/register/warden" element={<RegisterWarden />} />
-                 <Route path="/register/jailer" element={<RegisterJailer />} />
 
                 {/* Specific Login Routes (THESE are the ones that pass userType via useParams) */}
                 {/* THESE routes must render the unified Login component */}
@@ -74,6 +74,7 @@ function App() {
                     <Route path="/warden/report/incident-frequency" element={<IncidentFreqReport />} />
                     <Route path="/warden/report/prisoner-demographics" element={<PrisonerDemoReports />} />
                     <Route path="/warden/manage-guidelines" element={<ManageGuidelines />} />
+                    <Route path="/warden/manage-jailers" element={<ManageJailers />} />
                 </Route>
 
                 {/* Jailer Panel Routes (wardens may use them too, matching the API) */}
