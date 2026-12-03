@@ -5,12 +5,20 @@ const Prisoner = require("../models/Prisoner"); // Assuming you have a Prisoner 
 const express = require('express');
 
 const router = express.Router();  // This initializes the router
+
+// Function to validate ObjectId
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
 router.post("/request", async (req, res) => {
   const { visitorEmail, prisonerId, visitDate } = req.body;
 
   // Ensure all required fields are provided
   if (!visitorEmail || !prisonerId || !visitDate) {
     return res.status(400).json({ message: "Missing required fields." });
+  }
+
+  if (!isValidObjectId(prisonerId)) {
+    return res.status(400).json({ message: "Invalid prisoner ID format." });
   }
 
   try {
