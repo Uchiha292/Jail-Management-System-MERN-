@@ -1,4 +1,5 @@
 const Transfer = require("../models/Transfer");
+const mongoose = require("mongoose");
 const Prisoner = require("../models/Prisoner");
 
 //Transfering Prisoner
@@ -29,6 +30,10 @@ const createTransfer = async (req, res) => {
 const getTransferHistory = async (req, res) => {
   const { prisonerId } = req.params;
 
+  if (prisonerId && !mongoose.Types.ObjectId.isValid(prisonerId)) {
+    return res.status(400).json({ message: "Invalid prisoner ID format." });
+  }
+
   try {
     let transfers;
     if (prisonerId) {
@@ -39,10 +44,6 @@ const getTransferHistory = async (req, res) => {
       transfers = await Transfer.find()
         .populate("prisoner", "name age crime")
         .sort({ transferDate: -1 });
-    }
-
-    if (transfers.length === 0) {
-      return res.status(200).json({ transfers: null }); // Return null if no transfers found
     }
 
     res.status(200).json({ transfers });
@@ -57,10 +58,6 @@ const getTransfers = async (req, res) => {
     const transfers = await Transfer.find()
       .populate("prisoner", "name age crime")
       .sort({ transferDate: -1 });
-
-    if (transfers.length === 0) {
-      return res.status(200).json({ transfers: null });
-    }
 
     res.status(200).json({ transfers });
   } catch (error) {
@@ -94,10 +91,6 @@ const getUnapprovedTransfers = async (req, res) => {
     const transfers = await Transfer.find({ approved: false })
       .populate("prisoner", "name age crime")
       .sort({ transferDate: -1 });
-
-    if (transfers.length === 0) {
-      return res.status(200).json({ transfers: null });
-    }
 
     res.status(200).json({ transfers });
   } catch (error) {

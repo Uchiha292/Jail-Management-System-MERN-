@@ -1,6 +1,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Prisoner = require("../models/Prisoner"); // Import the Prisoner model
+const Cell = require("../models/Cell");
 const { requireRole, STAFF, ROLES } = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -125,6 +126,10 @@ router.delete("/:id", requireRole(...STAFF), async (req, res) => {
     if (!deletedPrisoner) {
       return res.status(404).json({ message: "Prisoner not found." });
     }
+
+    // Free their place in any cell, otherwise the cell keeps counting them
+    // against its capacity. Transfers, incidents and visits are kept as history.
+    await Cell.updateMany({ prisoners: deletedPrisoner._id }, { $pull: { prisoners: deletedPrisoner._id } });
 
     res.status(200).json({
       message: "Prisoner deleted successfully!",
