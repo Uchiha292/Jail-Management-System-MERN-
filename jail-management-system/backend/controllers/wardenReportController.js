@@ -1,5 +1,5 @@
 const Prisoner = require("../models/Prisoner");
-const Incident = require("../models/incident");
+const Incident = require("../models/Incident");
 
 // Get Incident Frequency per Prisoner
 const getIncidentFrequency = async (req, res) => {

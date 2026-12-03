@@ -10,7 +10,7 @@ const {
   AddPrisonerToCell,
   deleteCell,
   RemovePrisonerFromCell,
-} = require("../controllers/CellController");
+} = require("../controllers/cellController");
 
 router.get("/", getAllCells);
 

@@ -13,7 +13,7 @@ const wardenReportRoutes = require("./routes/wardenReportRoutes");
 const wardenRoutes = require('./routes/wardenRoutes');
 const cellRoutes = require("./routes/cellRoutes");
 const incidentReportRoutes = require("./routes/incidentReportRoutes");
-const visitationRequestHandlerRoutes = require("./routes/VisitationRequestHandlerRoutes");
+const visitationReviewRoutes = require("./routes/visitationReviewRoutes");
 
 dotenv.config(); // Load environment variables
 
@@ -65,7 +65,7 @@ app.use("/api/warden-report", wardenReportRoutes);
 app.use("/api/warden", wardenRoutes);
 app.use("/api/cells", cellRoutes); // Jailer: cell management
 app.use("/api/incidents", incidentReportRoutes); // Jailer: incident reports
-app.use("/api/visitation-requests", visitationRequestHandlerRoutes); // Jailer: approve/deny visitation requests
+app.use("/api/visitation-requests", visitationReviewRoutes); // Jailer: approve/deny visitation requests
 
 
 // Serve Privacy Policy Page
