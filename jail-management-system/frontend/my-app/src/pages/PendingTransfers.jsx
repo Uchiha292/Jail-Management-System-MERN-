@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import BackButton from '../components/BackButton';
 import '../styles/PendingTransfers.css';
@@ -14,7 +14,7 @@ const PendingTransfers = () => {
         const response = await axios.get('http://localhost:5000/api/transfer/unapproved-transfers');
         setTransfers(response.data.transfers || []);
         setLoading(false);
-      } catch (err) {
+      } catch {
         setError('An error occurred while fetching pending transfers');
         setLoading(false);
       }
@@ -29,7 +29,7 @@ const PendingTransfers = () => {
       try {
         await axios.put(`http://localhost:5000/api/transfer/unapproved-transfers/approve/${transferId}`);
         setTransfers(transfers.filter(transfer => transfer._id !== transferId));
-      } catch (err) {
+      } catch {
         setError('An error occurred while approving the transfer');
       }
     }

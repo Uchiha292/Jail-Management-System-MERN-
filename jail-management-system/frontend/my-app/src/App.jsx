@@ -13,7 +13,6 @@ import GuidelinesPage from './pages/Guidelines';
 
 import WardenHome from './pages/WardenHomePage';
 import JailerHomePage from './pages/JailerHomePage';
-import IncidentCheck from './pages/IncidentCheck';
 import PrisonerManager from './pages/PrisonerManager';
 import VisitationHandle from './pages/VisitationHandle';
 import IncidentReports from './pages/IncidentReports';

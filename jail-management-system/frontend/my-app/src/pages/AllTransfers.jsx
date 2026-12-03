@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import BackButton from '../components/BackButton';
 import '../styles/AllTransfers.css';
@@ -14,7 +14,7 @@ const AllTransferHistory = () => {
         const response = await axios.get('http://localhost:5000/api/transfer/history/');
         setTransfers(response.data.transfers);
         setLoading(false);
-      } catch (err) {
+      } catch {
         setError('An error occurred while fetching transfer history.');
         setLoading(false);
       }

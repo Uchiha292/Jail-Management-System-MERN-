@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import axios from 'axios';
 import BackButton from '../components/BackButton';
 import '../styles/IncidentFreqReport.css';
@@ -14,7 +14,7 @@ const IncidentFreqReport = () => {
         const response = await axios.get('http://localhost:5000/api/warden-report/incident-frequency');
         setReportData(response.data.data); // Access the 'data' field in the response
         setLoading(false);
-      } catch (err) {
+      } catch {
         setError('An error occurred while fetching the incident frequency report.');
         setLoading(false);
       }
