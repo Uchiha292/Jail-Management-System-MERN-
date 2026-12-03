@@ -52,8 +52,8 @@ const addWarden = async (req, res) => {
   try {
     // Only an existing warden may add another warden. The one exception is
     // when no warden exists yet, so the very first account can be created.
-    const wardenCount = await Warden.countDocuments();
-    if (wardenCount > 0 && req.user?.role !== ROLES.WARDEN) {
+    const isSetup = req.user?.role !== ROLES.WARDEN;
+    if (isSetup && (await Warden.countDocuments()) > 0) {
       return res.status(403).json({ message: "Only a warden can add another warden" });
     }
 
@@ -72,7 +72,11 @@ const addWarden = async (req, res) => {
       name,
       email,
       password: hashedPassword, // Save the hashed password, not the plain one
+      // Two setup requests can both pass the count check above; this unique
+      // field lets the database keep only one of them.
+      setupSlot: isSetup ? Warden.FIRST_WARDEN_SLOT : undefined,
     });
+    if (isSetup) await Warden.init(); // make sure the unique index exists first
     await newWarden.save();
 
     // Do NOT return the password in the response for security
@@ -86,6 +90,12 @@ const addWarden = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.code === 11000) {
+      if (error.keyPattern?.setupSlot) {
+        return res.status(403).json({ message: "The first warden has already been created. Log in as a warden to add another." });
+      }
+      return res.status(400).json({ message: `A warden with this ${Object.keys(error.keyPattern ?? {})[0] ?? "name or email"} already exists` });
+    }
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
