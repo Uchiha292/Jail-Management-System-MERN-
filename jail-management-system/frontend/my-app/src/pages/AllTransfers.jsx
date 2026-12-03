@@ -11,7 +11,7 @@ const AllTransferHistory = () => {
   useEffect(() => {
     const fetchTransfers = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/transfer/history/');
+        const response = await axios.get('/api/transfer/history/');
         setTransfers(response.data.transfers || []);
         setLoading(false);
       } catch {

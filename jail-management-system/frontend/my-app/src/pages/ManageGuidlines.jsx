@@ -18,7 +18,7 @@ const ManageGuidelines = () => {
   const handleAddGuideline = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.post('http://localhost:5000/api/guidelines', {
+      const response = await axios.post('/api/guidelines', {
         title: addTitle,
         description: addDescription,
       });
@@ -33,7 +33,7 @@ const ManageGuidelines = () => {
   const handleUpdateGuideline = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.put(`http://localhost:5000/api/guidelines/${guidelineId}`, {
+      const response = await axios.put(`/api/guidelines/${guidelineId}`, {
         title: updateTitle,
         description: updateDescription,
       });

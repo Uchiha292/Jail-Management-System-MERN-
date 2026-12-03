@@ -26,7 +26,7 @@ const RegisterWarden = () => {
   useEffect(() => {
     if (isWarden) return;
     axios
-      .get('http://localhost:5000/api/warden/setup-status')
+      .get('/api/warden/setup-status')
       .then((response) => setCanRegister(response.data.needsFirstWarden))
       .catch(() => setCanRegister(false));
   }, [isWarden]);
@@ -54,7 +54,7 @@ const RegisterWarden = () => {
 
       // Allowed without a login only for the very first warden; after that the
       // logged-in warden's token (added automatically) is required.
-      const response = await axios.post('http://localhost:5000/api/warden/add', wardenData); // Backend endpoint
+      const response = await axios.post('/api/warden/add', wardenData); // Backend endpoint
 
       setSuccessMessage(response.data.message);
       setErrorMessage('');

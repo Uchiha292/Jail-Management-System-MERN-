@@ -11,7 +11,7 @@ const PrisonerDemoReports = () => {
   useEffect(() => {
     const fetchDemographics = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/warden-report/prisoner-demographics');
+        const response = await axios.get('/api/warden-report/prisoner-demographics');
         setDemographics(response.data);
         setLoading(false);
       } catch {

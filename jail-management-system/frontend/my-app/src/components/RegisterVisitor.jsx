@@ -38,7 +38,7 @@ const RegisterVisitor = () => {
     }
 
     try {
-      const response = await axios.post('http://localhost:5000/api/visitors/register', formData);
+      const response = await axios.post('/api/visitors/register', formData);
       setSuccessMessage(response.data.message);
       setErrorMessage('');
       setAuth({ token: response.data.token, role: 'visitor', user: response.data.visitor });

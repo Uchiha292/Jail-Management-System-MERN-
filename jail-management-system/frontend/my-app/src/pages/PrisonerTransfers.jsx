@@ -14,7 +14,7 @@ const PrisonerTransfers = () => {
     setLoading(true);
     setError('');
     try {
-      const response = await axios.get(`http://localhost:5000/api/transfer/history/${encodeURIComponent(id)}`);
+      const response = await axios.get(`/api/transfer/history/${encodeURIComponent(id)}`);
       setTransfers(response.data.transfers || []);
       setSearchedId(id);
     } catch (err) {

@@ -11,7 +11,7 @@ const IncidentFreqReport = () => {
   useEffect(() => {
     const fetchIncidentFrequency = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/warden-report/incident-frequency');
+        const response = await axios.get('/api/warden-report/incident-frequency');
         setReportData(response.data.data); // Access the 'data' field in the response
         setLoading(false);
       } catch {

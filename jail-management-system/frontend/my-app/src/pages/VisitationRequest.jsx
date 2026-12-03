@@ -16,7 +16,7 @@ function VisitationRequest() {
     useEffect(() => {
         const fetchPrisoners = async () => {
             try {
-                const response = await axios.get('http://localhost:5000/api/prisoners');
+                const response = await axios.get('/api/prisoners');
                 setPrisoners(response.data);
             } catch (error) {
                 console.error('Error fetching prisoners:', error);
@@ -41,7 +41,7 @@ function VisitationRequest() {
         };
 
         try {
-            const response = await axios.post('http://localhost:5000/api/visitation-request/request', postData);
+            const response = await axios.post('/api/visitation-request/request', postData);
 
             if (response.status === 201) {
                 setMessage({ text: 'Visitation request submitted successfully!', type: 'success' });

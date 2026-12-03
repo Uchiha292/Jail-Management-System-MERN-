@@ -22,8 +22,8 @@ const CellManager = () => {
     const fetchData = async () => {
       try {
         const [cellsRes, prisonersRes] = await Promise.all([
-          axios.get('http://localhost:5000/api/cells'), // Use your backend route
-          axios.get('http://localhost:5000/api/prisoners')  // Use your backend route
+          axios.get('/api/cells'), // Use your backend route
+          axios.get('/api/prisoners')  // Use your backend route
         ]);
         setCells(cellsRes.data);
         setPrisoners(prisonersRes.data);
@@ -50,7 +50,7 @@ const CellManager = () => {
   const handleDeleteCellClick = async (id) => {
     if (window.confirm('Are you sure you want to delete this cell?')) {
       try {
-        await axios.delete(`http://localhost:5000/api/cells/${id}`); // Use your backend route
+        await axios.delete(`/api/cells/${id}`); // Use your backend route
         setCells(cells.filter(c => c._id !== id));
       } catch (err) {
         setError('Failed to delete cell.');
@@ -66,7 +66,7 @@ const CellManager = () => {
     }
     try {
       // Use your backend route for adding prisoner to cell
-      const response = await axios.put('http://localhost:5000/api/cells/add-prisoner', {
+      const response = await axios.put('/api/cells/add-prisoner', {
         cellID: cellId,
         PrisonerID: formData.prisoner
       });
@@ -82,7 +82,7 @@ const CellManager = () => {
     if (window.confirm('Are you sure you want to remove this prisoner from the cell?')) {
       try {
         // Use your backend route for removing prisoner from cell
-        const response = await axios.put('http://localhost:5000/api/cells/remove-prisoner', {
+        const response = await axios.put('/api/cells/remove-prisoner', {
           cellID: cellId,
           PrisonerID: prisonerId
         });
@@ -102,7 +102,7 @@ const CellManager = () => {
 
     try {
       // Add new cell
-      const response = await axios.post('http://localhost:5000/api/cells/add', formData); // Use your backend route
+      const response = await axios.post('/api/cells/add', formData); // Use your backend route
       setCells([...cells, response.data]);
       setIsFormOpen(false);
     } catch (err) {

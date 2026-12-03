@@ -37,9 +37,16 @@ connectDB(); // Connect to the database
 const app = express();
 
 // Middleware
+// Frontend address(es) allowed to call the API: CORS_ORIGIN in .env, comma-separated
+// for several (e.g. "https://jms.example.com,http://localhost:5173").
+const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: "http://localhost:5173", // Frontend URL
+    origin: allowedOrigins,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   })
 );

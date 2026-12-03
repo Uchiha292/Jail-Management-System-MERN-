@@ -12,7 +12,7 @@ const RoleSelectionRegister = () => {
 
   useEffect(() => {
     axios
-      .get('http://localhost:5000/api/warden/setup-status')
+      .get('/api/warden/setup-status')
       .then((response) => setNeedsFirstWarden(response.data.needsFirstWarden))
       .catch(() => setNeedsFirstWarden(false));
   }, []);

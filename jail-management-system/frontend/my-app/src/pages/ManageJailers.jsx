@@ -34,7 +34,7 @@ const ManageJailers = () => {
   // Fetch all jailers
   const fetchJailers = useCallback(async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/jailer');
+      const response = await axios.get('/api/jailer');
       setJailers(response.data);
     } catch (err) {
       setError(`Error fetching jailers: ${errorText(err)}`);
@@ -50,7 +50,7 @@ const ManageJailers = () => {
   const handleAddJailer = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.post('http://localhost:5000/api/jailer/add', {
+      const response = await axios.post('/api/jailer/add', {
         name: addName,
         email: addEmail,
         password: addPassword,
@@ -89,7 +89,7 @@ const ManageJailers = () => {
     if (updatePassword) updates.password = updatePassword;
 
     try {
-      const response = await axios.put(`http://localhost:5000/api/jailer/${jailerId}`, updates);
+      const response = await axios.put(`/api/jailer/${jailerId}`, updates);
       showMessage(response.data.message);
       handleCancelEdit();
       fetchJailers(); // Re-fetch jailers after update
@@ -104,7 +104,7 @@ const ManageJailers = () => {
     if (!window.confirm(`Are you sure you want to ${action} this jailer?`)) return;
 
     try {
-      const response = await axios.patch(`http://localhost:5000/api/jailer/${jailer._id}/${action}`);
+      const response = await axios.patch(`/api/jailer/${jailer._id}/${action}`);
       showMessage(response.data.message);
       fetchJailers();
     } catch (err) {
