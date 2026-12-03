@@ -65,6 +65,11 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
     npm run dev  # restarts on file changes; use 'npm start' to run without watching
     ```
     The backend server should now be running on `http://localhost:5000`.
+5.  Optional: fill an empty database with sample data (a warden, jailers, visitors, prisoners in cells, transfers, incidents, visits and guidelines):
+    ```bash
+    npm run seed
+    ```
+    It lists the accounts it creates; they all use the password `Password123!`. If the database already has data it changes nothing. `npm run seed -- --reset` deletes all existing data first.
 
 ## Frontend Setup
 
