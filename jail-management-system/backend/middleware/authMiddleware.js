@@ -21,7 +21,9 @@ const signToken = (user, role) =>
 
 // Verifies "Authorization: Bearer <token>" and sets req.user = { id, email, role }.
 // The account must still exist, and a deactivated jailer is rejected even if
-// their token has not expired yet.
+// their token has not expired yet. Both answer 401, because the token no longer
+// signs anyone in: the frontend logs out on 401 (a 403 would leave the jailer
+// on a page where every request fails until the token expires).
 const authenticate = async (req, res, next) => {
   const header = req.headers.authorization || "";
   const [scheme, token] = header.split(" ");
@@ -47,7 +49,7 @@ const authenticate = async (req, res, next) => {
       return res.status(401).json({ message: "Account no longer exists" });
     }
     if (decoded.role === ROLES.JAILER && !account.isActive) {
-      return res.status(403).json({ message: "Account is deactivated" });
+      return res.status(401).json({ message: "Account is deactivated", code: "ACCOUNT_DEACTIVATED" });
     }
   } catch (error) {
     return res.status(500).json({ message: "Error verifying account" });
