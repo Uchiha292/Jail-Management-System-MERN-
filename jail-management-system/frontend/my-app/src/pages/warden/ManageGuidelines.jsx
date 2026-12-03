@@ -26,7 +26,7 @@ const ManageGuidelines = () => {
       setAddTitle('');
       setAddDescription('');
     } catch (err) {
-      setError('Error adding guideline: ' + err.response?.data?.message || err.message);
+      setError('Error adding guideline: ' + (err.response?.data?.message || err.message));
     }
   };
 
@@ -42,7 +42,7 @@ const ManageGuidelines = () => {
       setUpdateTitle('');
       setUpdateDescription('');
     } catch (err) {
-      setError('Error updating guideline: ' + err.response?.data?.message || err.message);
+      setError('Error updating guideline: ' + (err.response?.data?.message || err.message));
     }
   };
 
