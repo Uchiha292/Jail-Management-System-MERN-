@@ -1,6 +1,6 @@
 const express = require("express");
 const Visitor = require("../models/Visitor"); // Import the Visitor model
-const { registerVisitor, loginVisitor } = require("../controllers/visitorController"); // Import the registerVisitor controller
+const { registerVisitor, loginVisitor, googleLoginVisitor } = require("../controllers/visitorController");
 const { requireRole, STAFF, ROLES } = require("../middleware/authMiddleware");
 const mongoose = require("mongoose");
 const router = express.Router();
@@ -8,6 +8,7 @@ const router = express.Router();
 // Route to register a new visitor
 router.post("/register", registerVisitor);
 router.post("/login", loginVisitor);
+router.post("/google", googleLoginVisitor); // sign in with a Google ID token
 
 // Route to get all visitors (staff only; password hashes are never returned)
 router.get("/", requireRole(...STAFF), async (req, res) => {

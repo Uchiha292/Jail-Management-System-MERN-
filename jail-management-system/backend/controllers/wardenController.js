@@ -1,7 +1,7 @@
 // backend/controllers/wardenController.js
 const Warden = require('../models/Warden');
 const Jailer = require("../models/Jailer");
-const User = require("../models/User");
+const Visitor = require("../models/Visitor");
 const bcrypt = require('bcryptjs'); // Import bcryptjs
 const { signToken, ROLES } = require('../middleware/authMiddleware');
 
@@ -60,8 +60,8 @@ const addWarden = async (req, res) => {
     // Check if user already exists across different models
     const warden = await Warden.findOne({ email });
     const jailer = await Jailer.findOne({ email });
-    const user = await User.findOne({ email });
-    if (warden || jailer || user) {
+    const visitor = await Visitor.findOne({ email });
+    if (warden || jailer || visitor) {
       return res.status(400).json({ message: "Email already exists" });
     }
 

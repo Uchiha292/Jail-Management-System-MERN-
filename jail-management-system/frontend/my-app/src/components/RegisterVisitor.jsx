@@ -6,6 +6,10 @@ import '../styles/RegisterVisitor.css';
 import { setAuth } from '../auth';
 import BackButton from '../components/BackButton';
 
+// Google sign-in shows only when a client ID is configured (frontend .env).
+// It must be the same ID as GOOGLE_CLIENT_ID in backend/.env.
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
 const RegisterVisitor = () => {
   const [formData, setFormData] = useState({
     name: '',
@@ -59,8 +63,28 @@ const RegisterVisitor = () => {
     }
   };
 
+  // Google can sign in an existing visitor, but cannot create an account:
+  // registration needs a CNIC and contact number. For a new email, the backend
+  // answers 404 with the Google name and email, which we put into the form.
+  const handleGoogleSuccess = async ({ credential }) => {
+    try {
+      const response = await axios.post('/api/visitors/google', { credential });
+      setAuth({ token: response.data.token, role: 'visitor', user: response.data.visitor });
+      navigate('/home');
+    } catch (error) {
+      const data = error.response?.data;
+      if (error.response?.status === 404 && data?.email) {
+        setFormData((current) => ({ ...current, name: current.name || data.name || '', email: data.email }));
+        setErrorMessage('');
+        setSuccessMessage('Google account recognised. Fill in the rest of the form to finish registering.');
+      } else {
+        setErrorMessage(data?.message || 'Google sign-in failed. Please try again.');
+        setSuccessMessage('');
+      }
+    }
+  };
+
   return (
-    <GoogleOAuthProvider clientId="396729223726-co6nsgbplchnjg8efjf2cam969b4lq2k.apps.googleusercontent.com">
       <div className="register-page">
         <div className="register-box">
         <BackButton />
@@ -120,29 +144,26 @@ const RegisterVisitor = () => {
             <button type="submit" className="register-btn">Register</button>
           </form>
 
-          <div className="google-register">
-            <p>Or Register with</p>
-            <GoogleLogin
-              onSuccess={() => {
-                // The backend doesn't verify Google sign-ins yet, so there is no
-                // account or token to log in with. Don't pretend it worked.
-                setErrorMessage('Google sign-up is not available yet. Please register with the form above.');
-                setSuccessMessage('');
-              }}
-              onError={() => {
-                setErrorMessage('Google registration failed. Please try again.');
-                setSuccessMessage('');
-              }}
-              useOneTap
-            />
-          </div>
+          {GOOGLE_CLIENT_ID && (
+            <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+              <div className="google-register">
+                <p>Or continue with</p>
+                <GoogleLogin
+                  onSuccess={handleGoogleSuccess}
+                  onError={() => {
+                    setErrorMessage('Google sign-in failed. Please try again.');
+                    setSuccessMessage('');
+                  }}
+                />
+              </div>
+            </GoogleOAuthProvider>
+          )}
 
           <div className="login-link">
             <p>Already registered? <span className="login-btn" onClick={() => navigate('/login')}>Login here</span></p>
           </div>
         </div>
       </div>
-    </GoogleOAuthProvider>
   );
 };
 

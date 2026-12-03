@@ -10,6 +10,8 @@ const visitorSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      lowercase: true, // so A@x.com and a@x.com are one account
+      trim: true,
     },
     contact: {
       type: String,

@@ -11,6 +11,8 @@ const wardenSchema = new mongoose.Schema({
     type: String,
     required: true,
     unique: true,
+    lowercase: true, // so A@x.com and a@x.com are one account
+    trim: true,
   },
   password: {
     type: String,
