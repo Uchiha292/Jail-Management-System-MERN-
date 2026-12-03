@@ -1,6 +1,6 @@
 const Visitor = require("../models/Visitor");
 const bcrypt = require("bcryptjs"); // For password hashing
-const jwt = require("jsonwebtoken"); // For generating JWT tokens
+const { signToken, ROLES } = require("../middleware/authMiddleware");
 
 // Register a new visitor
 const registerVisitor = async (req, res) => {
@@ -48,8 +48,12 @@ const registerVisitor = async (req, res) => {
     });
     await visitor.save();
 
+    // Log the visitor in straight away; the frontend expects a token here.
+    const token = signToken(visitor, ROLES.VISITOR);
+
     res.status(201).json({
       message: "Visitor registered successfully",
+      token,
       visitor: {
         id: visitor._id,
         name: visitor.name,
@@ -85,11 +89,7 @@ const loginVisitor = async (req, res) => {
     }
 
     // Generate JWT token
-    const token = jwt.sign(
-      { id: visitor._id, email: visitor.email },  // Include email in JWT payload
-      process.env.JWT_SECRET,
-      { expiresIn: "1h" }
-    );
+    const token = signToken(visitor, ROLES.VISITOR);
 
     res.status(200).json({
       message: "Login successful",

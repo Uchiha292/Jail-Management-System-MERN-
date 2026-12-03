@@ -1,0 +1,65 @@
+// Login state for the whole app, kept in localStorage so it survives reloads.
+// Importing this file (done once in main.jsx) also makes every axios request
+// carry the logged-in user's token.
+import axios from 'axios';
+
+const TOKEN_KEY = 'authToken';
+const ROLE_KEY = 'authRole';
+const USER_KEY = 'authUser';
+
+// Keys used before this module existed; cleared on login/logout so stale
+// tokens from older builds don't linger.
+const LEGACY_KEYS = ['token', 'wardenToken', 'jailerToken', 'visitorData', 'wardenData', 'jailerData'];
+
+export const LOGIN_PATH_BY_ROLE = {
+  visitor: '/login/visitor',
+  jailer: '/login/jailer',
+  warden: '/login/warden',
+};
+
+export function getAuth() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const role = localStorage.getItem(ROLE_KEY);
+  let user = null;
+  try {
+    user = JSON.parse(localStorage.getItem(USER_KEY));
+  } catch {
+    user = null;
+  }
+  return token && role ? { token, role, user } : { token: null, role: null, user: null };
+}
+
+export function setAuth({ token, role, user }) {
+  clearAuth();
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(ROLE_KEY, role);
+  localStorage.setItem(USER_KEY, JSON.stringify(user ?? null));
+}
+
+export function clearAuth() {
+  [TOKEN_KEY, ROLE_KEY, USER_KEY, ...LEGACY_KEYS].forEach((key) => localStorage.removeItem(key));
+}
+
+// Attach "Authorization: Bearer <token>" to every request.
+axios.interceptors.request.use((config) => {
+  const { token } = getAuth();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// An expired or revoked token comes back as 401: log out and go to the login page.
+// (Login requests themselves also return 401 for a wrong password, so skip those.)
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const isLoginRequest = /\/login$/.test(error.config?.url ?? '');
+    if (error.response?.status === 401 && !isLoginRequest) {
+      const { role } = getAuth();
+      clearAuth();
+      window.location.assign(LOGIN_PATH_BY_ROLE[role] ?? '/login');
+    }
+    return Promise.reject(error);
+  }
+);

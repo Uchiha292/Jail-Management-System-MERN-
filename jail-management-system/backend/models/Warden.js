@@ -18,5 +18,13 @@ const wardenSchema = new mongoose.Schema({
   },
 }, { timestamps: true });
 
+// Never send password hashes to clients, whichever route returns this document.
+wardenSchema.set("toJSON", {
+  transform: (doc, ret) => {
+    delete ret.password;
+    return ret;
+  },
+});
+
 const Warden = mongoose.model('Warden', wardenSchema);
 module.exports = Warden;

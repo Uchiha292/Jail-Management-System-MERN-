@@ -1,9 +1,9 @@
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const { signToken, ROLES } = require('../middleware/authMiddleware');
 const Jailer = require("../models/Jailer");
 
 
-// Login Warden
+// Login Jailer
 const LoginJailer = async (req, res) => {
   const { email, password } = req.body;
 
@@ -13,32 +13,32 @@ const LoginJailer = async (req, res) => {
   }
 
   try {
-    // Check if warden exists
-    const warden = await Jailer.findOne({ email });
-    if (!warden) {
+    // Check if jailer exists
+    const jailer = await Jailer.findOne({ email });
+    if (!jailer) {
       return res.status(404).json({ message: "jailer not found" });
     }
 
     // Comparing passwords
-    const isPasswordMatch = await bcrypt.compare(password, warden.password);
+    const isPasswordMatch = await bcrypt.compare(password, jailer.password);
     if (!isPasswordMatch) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    // Generating JWT token
-    const token = jwt.sign(
-      { id: warden._id, email: warden.email },
-      process.env.JWT_SECRET,
-      { expiresIn: "1h" }
-    );
+    // Deactivated jailers keep their account but cannot sign in
+    if (!jailer.isActive) {
+      return res.status(403).json({ message: "This jailer account is deactivated" });
+    }
+
+    const token = signToken(jailer, ROLES.JAILER);
 
     res.status(200).json({
       message: "Login successful",
       token,
-      warden: {
-        id: warden._id,
-        name: warden.name,
-        email: warden.email,
+      jailer: {
+        id: jailer._id,
+        name: jailer.name,
+        email: jailer.email,
       },
     });
   } catch (error) {
@@ -77,8 +77,15 @@ const updateJailer = async (req, res) => {
   const { id } = req.params;
   const { name, email, password } = req.body;
 
+  // Only change the fields that were sent, and never store a plain-text password
+  const updates = {};
+  if (name) updates.name = name;
+  if (email) updates.email = email;
+
   try {
-    const updatedJailer = await Jailer.findByIdAndUpdate(id, { name, email, password }, { new: true });
+    if (password) updates.password = await bcrypt.hash(password, 10);
+
+    const updatedJailer = await Jailer.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
     if (!updatedJailer) {
       return res.status(404).json({ message: "Jailer not found" });
     }

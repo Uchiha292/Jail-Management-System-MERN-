@@ -41,19 +41,9 @@ const RegisterJailer = () => {
       // Call the backend endpoint for jailer registration
       const response = await axios.post('http://localhost:5000/api/jailer/add', jailerData);
 
-      // Assuming backend returns { message: "...", jailer: {...} }
-      const jailerDataResponse = response.data.jailer; // Extract jailer object if returned
-      const token = response.data.token; // Extract token if returned by backend for immediate login
-
+      // Requires a logged-in warden (their token is attached automatically).
       setSuccessMessage(response.data.message);
       setErrorMessage('');
-      // Optionally store token and data if backend provides them for immediate login
-      if (token) {
-          localStorage.setItem('jailerToken', token);
-      }
-      if (jailerDataResponse) {
-          localStorage.setItem('jailerData', JSON.stringify(jailerDataResponse));
-      }
 
       setFormData({
         name: '',
@@ -62,9 +52,6 @@ const RegisterJailer = () => {
         confirmPassword: ''
       });
 
-      // Redirect jailer to their home page after successful registration
-      // You might want to navigate to login instead, depending on your flow
-      navigate('/jailer/home'); // Or maybe /login/jailer if auto-login isn't provided
 
     } catch (error) {
       console.error("Jailer registration error:", error);

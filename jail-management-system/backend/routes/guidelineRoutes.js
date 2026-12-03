@@ -1,9 +1,13 @@
 const express = require("express");
 const router = express.Router();
 const Guideline = require("../models/Guideline");  // Assuming you have a Guideline model
+const { requireRole, ROLES } = require("../middleware/authMiddleware");
+
+// Anyone can read guidelines; only a warden can change them
+const wardenOnly = requireRole(ROLES.WARDEN);
 
 // POST: Add a new guideline
-router.post("/", async (req, res) => {
+router.post("/", wardenOnly, async (req, res) => {
   try {
     const { title, description } = req.body;
 
@@ -32,9 +36,6 @@ router.get("/", async (req, res) => {
   }
 });
 
-module.exports = router;
-
-
 // Get a specific guideline by ID
 router.get('/:id', async (req, res) => {
   try {
@@ -54,7 +55,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // Update a guideline
-router.put('/:id', async (req, res) => {
+router.put('/:id', wardenOnly, async (req, res) => {
   try {
     const { id } = req.params;
     const { title, description } = req.body;
@@ -78,7 +79,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete a guideline
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', wardenOnly, async (req, res) => {
   try {
     const { id } = req.params;
 

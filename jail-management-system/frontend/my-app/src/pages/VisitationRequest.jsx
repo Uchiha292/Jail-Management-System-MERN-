@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import BackButton from '../components/BackButton';
 import '../styles/VisitationRequest.css';
+import { getAuth } from '../auth';
 
 function VisitationRequest() {
     const [prisonerId, setPrisonerId] = useState('');
@@ -9,8 +10,8 @@ function VisitationRequest() {
     const [prisoners, setPrisoners] = useState([]);
     const [message, setMessage] = useState('');
 
-    // Get visitor data from localStorage (assuming the visitor is logged in)
-    const visitorData = JSON.parse(localStorage.getItem('visitorData'));
+    // The logged-in visitor (this page is only reachable when logged in)
+    const visitorData = getAuth().user;
 
     useEffect(() => {
         const fetchPrisoners = async () => {
@@ -33,8 +34,8 @@ function VisitationRequest() {
             return;
         }
 
+        // The backend identifies the visitor from the login token
         const postData = {
-            visitorEmail: visitorData.email,
             prisonerId,
             visitDate,
         };
@@ -50,7 +51,7 @@ function VisitationRequest() {
                 setMessage({ text: 'Error: ' + response.data.message, type: 'error' });
             }
         } catch (error) {
-            setMessage({ text: 'Error: ' + error.message, type: 'error' });
+            setMessage({ text: 'Error: ' + (error.response?.data?.message || error.message), type: 'error' });
         }
     };
 

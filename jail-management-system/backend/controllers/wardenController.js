@@ -3,7 +3,7 @@ const Warden = require('../models/Warden');
 const Jailer = require("../models/Jailer");
 const User = require("../models/User");
 const bcrypt = require('bcryptjs'); // Import bcryptjs
-const jwt = require('jsonwebtoken');
+const { signToken, ROLES } = require('../middleware/authMiddleware');
 
 // Login Warden
 const loginWarden = async (req, res) => {
@@ -25,11 +25,7 @@ const loginWarden = async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    const token = jwt.sign(
-      { id: warden._id, email: warden.email },
-      process.env.JWT_SECRET,
-      { expiresIn: "1h" }
-    );
+    const token = signToken(warden, ROLES.WARDEN);
 
     res.status(200).json({
       message: "Login successful",
@@ -54,6 +50,13 @@ const addWarden = async (req, res) => {
   }
 
   try {
+    // Only an existing warden may add another warden. The one exception is
+    // when no warden exists yet, so the very first account can be created.
+    const wardenCount = await Warden.countDocuments();
+    if (wardenCount > 0 && req.user?.role !== ROLES.WARDEN) {
+      return res.status(403).json({ message: "Only a warden can add another warden" });
+    }
+
     // Check if user already exists across different models
     const warden = await Warden.findOne({ email });
     const jailer = await Jailer.findOne({ email });
@@ -87,4 +90,14 @@ const addWarden = async (req, res) => {
   }
 };
 
-module.exports = { loginWarden, addWarden };
+// Lets the frontend show the first-warden setup form only when it's needed.
+const getSetupStatus = async (req, res) => {
+  try {
+    const wardenCount = await Warden.countDocuments();
+    res.status(200).json({ needsFirstWarden: wardenCount === 0 });
+  } catch (error) {
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+module.exports = { loginWarden, addWarden, getSetupStatus };

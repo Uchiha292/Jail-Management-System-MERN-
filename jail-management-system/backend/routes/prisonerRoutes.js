@@ -1,6 +1,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Prisoner = require("../models/Prisoner"); // Import the Prisoner model
+const { requireRole, STAFF, ROLES } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -8,7 +9,7 @@ const router = express.Router();
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 // POST: Add a new prisoner
-router.post("/add", async (req, res) => {
+router.post("/add", requireRole(...STAFF), async (req, res) => {
   const { name, age, crime, sentenceDuration, cellNumber } = req.body;
 
   if (!name || !age || !crime || !sentenceDuration || !cellNumber) {
@@ -41,7 +42,8 @@ router.post("/add", async (req, res) => {
 });
 
 // GET: Fetch all prisoners
-router.get("/", async (req, res) => {
+// Any signed-in user: visitors need the list to pick who to visit
+router.get("/", requireRole(ROLES.VISITOR, ...STAFF), async (req, res) => {
   try {
     const prisoners = await Prisoner.find();
     res.status(200).json(prisoners);
@@ -54,7 +56,7 @@ router.get("/", async (req, res) => {
 });
 
 // GET: Fetch a single prisoner by ID
-router.get("/:id", async (req, res) => {
+router.get("/:id", requireRole(...STAFF), async (req, res) => {
   const { id } = req.params;
 
   if (!isValidObjectId(id)) {
@@ -78,7 +80,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // PUT: Update a prisoner by ID
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireRole(...STAFF), async (req, res) => {
   const { id } = req.params;
   const { name, age, crime, sentenceDuration, cellNumber } = req.body;
 
@@ -110,7 +112,7 @@ router.put("/:id", async (req, res) => {
 });
 
 // DELETE: Remove a prisoner by ID
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requireRole(...STAFF), async (req, res) => {
   const { id } = req.params;
 
   if (!isValidObjectId(id)) {

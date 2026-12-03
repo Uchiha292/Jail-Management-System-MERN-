@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { clearAuth } from '../auth';
 import '../styles/WardenHomePage.css'; // Import your CSS styles
 
 const WardenHomePage = () => {
@@ -12,6 +13,7 @@ const WardenHomePage = () => {
           <Link to="/warden/manage-transfers" className="nav-link">Manage Transfers</Link>
           <Link to="/warden/manage-guidelines" className="nav-link">Manage Guidelines</Link>
           <Link to="/warden/reports" className="nav-link">Generate Reports</Link>
+          <Link to="/" className="nav-link" onClick={clearAuth}>Logout</Link>
         </nav>
       </header>
 

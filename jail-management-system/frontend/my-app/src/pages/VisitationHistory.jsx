@@ -2,18 +2,19 @@ import React, { useState, useEffect } from "react";
 import BackButton from "../components/BackButton";
 import axios from "axios";
 import "../styles/VisitationHistory.css";
+import { getAuth } from "../auth";
 
 const VisitationHistory = () => {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const visitorData = JSON.parse(localStorage.getItem("visitorData"));
+  const visitorEmail = getAuth().user?.email;
 
   useEffect(() => {
     const fetchHistory = async () => {
       try {
         const response = await axios.get(
-          `http://localhost:5000/api/visitation-request/history/${visitorData?.email}`
+          `http://localhost:5000/api/visitation-request/history/${encodeURIComponent(visitorEmail)}`
         );
         setHistory(response.data);
         setLoading(false);
@@ -27,7 +28,7 @@ const VisitationHistory = () => {
     };
 
     fetchHistory();
-  }, [visitorData?.cnic]);
+  }, [visitorEmail]);
 
   if (loading)
     return <p className="loading-text">Loading visitation history...</p>;
