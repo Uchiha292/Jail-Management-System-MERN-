@@ -47,7 +47,7 @@ const IncidentReports = () => {
   const handleEditClick = (incident) => {
     setCurrentIncident(incident);
     setFormData({
-      prisoner: incident.prisoner._id, // Assuming prisoner is populated
+      prisoner: incident.prisoner?._id ?? '', // null if the prisoner was deleted
       description: incident.description,
       severity: incident.severity
     });
@@ -154,7 +154,7 @@ const IncidentReports = () => {
         <tbody>
           {incidents.map(incident => (
             <tr key={incident._id}>
-              <td>{incident.prisoner?.name || 'N/A'}</td> {/* Assuming prisoner is populated */}
+              <td>{incident.prisoner?.name ?? 'Deleted prisoner'}</td>
               <td>{incident.description}</td>
               <td>{incident.severity}</td>
               <td>

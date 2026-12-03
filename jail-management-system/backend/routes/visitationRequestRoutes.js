@@ -184,12 +184,6 @@ router.get("/history/:visitorEmail", requireRole(ROLES.VISITOR, ...STAFF), async
       .populate("prisonerId", "name crime") // Populate prisoner details
       .sort({ visitDate: -1 }); // Sort by visit date in descending order
 
-    if (!visitationHistory || visitationHistory.length === 0) {
-      return res
-        .status(404)
-        .json({ message: "No visitation history found for this visitor." });
-    }
-
     res.status(200).json(visitationHistory);
   } catch (error) {
     res.status(500).json({ message: "An error occurred.", error: error.message });

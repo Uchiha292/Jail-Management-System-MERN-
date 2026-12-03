@@ -8,32 +8,31 @@ const PrisonerTransfers = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [prisonerId, setPrisonerId] = useState('');
-  const [searching, setSearching] = useState(false);
+  const [searchedId, setSearchedId] = useState(''); // the ID the results belong to
 
   const fetchTransfers = async (id) => {
+    setLoading(true);
+    setError('');
     try {
-      setLoading(true);
-      let url = 'http://localhost:5000/api/transfer/history/';
-      if (id) {
-        url = `http://localhost:5000/api/transfer/history/${id}`;
-      }
-
-      const response = await axios.get(url);
-      setTransfers(response.data.transfers);
-      setLoading(false);
-    } catch {
-      setError('An error occurred while fetching transfer history.');
+      const response = await axios.get(`http://localhost:5000/api/transfer/history/${encodeURIComponent(id)}`);
+      setTransfers(response.data.transfers || []);
+      setSearchedId(id);
+    } catch (err) {
+      setTransfers([]);
+      setSearchedId('');
+      setError(err.response?.data?.message || 'An error occurred while fetching transfer history.');
+    } finally {
       setLoading(false);
     }
   };
 
   const handleSearch = () => {
-    if (prisonerId.trim() === '') {
-      setError('Please enter a valid prisoner ID');
+    const id = prisonerId.trim();
+    if (id === '') {
+      setError('Please enter a prisoner ID.');
       return;
     }
-    setSearching(true);
-    fetchTransfers(prisonerId);
+    fetchTransfers(id);
   };
 
   const handleChange = (e) => {
@@ -41,14 +40,10 @@ const PrisonerTransfers = () => {
     setError('');
   };
 
-  
-  if (loading) return <p>Loading transfer history...</p>;
-  if (error) return <p className="error-text">{error}</p>;
-
   return (
     <div className="transfer-history-container">
       <BackButton />
-      <h2>{searching ? `Transfer History for Prisoner ${prisonerId}` : 'All Transfer History'}</h2>
+      <h2>{searchedId ? `Transfer History for Prisoner ${searchedId}` : "Search a Prisoner's Transfer History"}</h2>
       
       {/* Search Bar */}
       <div className="search-bar-container">
@@ -59,10 +54,16 @@ const PrisonerTransfers = () => {
           onChange={handleChange}
           className="search-bar"
         />
-        <button onClick={handleSearch} className="search-btn">Search</button>
+        <button onClick={handleSearch} className="search-btn" disabled={loading}>Search</button>
       </div>
-      
-      {transfers.length === 0 ? (
+
+      {/* Errors and loading show under the search box so it stays usable */}
+      {error && <p className="error-text">{error}</p>}
+      {loading ? (
+        <p>Loading transfer history...</p>
+      ) : !searchedId ? (
+        !error && <p>Enter a prisoner ID to see their transfers.</p>
+      ) : transfers.length === 0 ? (
         <p>No transfer history found.</p>
       ) : (
         <table className="transfer-history-table">
@@ -78,7 +79,7 @@ const PrisonerTransfers = () => {
           <tbody>
             {transfers.map((transfer) => (
               <tr key={transfer._id}>
-                <td>{transfer.prisoner.name}</td>
+                <td>{transfer.prisoner?.name ?? 'Deleted prisoner'}</td>
                 <td>{transfer.fromFacility}</td>
                 <td>{transfer.toFacility}</td>
                 <td>{new Date(transfer.transferDate).toLocaleDateString()}</td>

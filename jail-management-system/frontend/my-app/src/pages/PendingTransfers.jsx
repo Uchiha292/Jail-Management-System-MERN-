@@ -58,7 +58,7 @@ const PendingTransfers = () => {
           <tbody>
             {transfers.map((transfer) => (
               <tr key={transfer._id}>
-                <td>{transfer.prisoner.name}</td>
+                <td>{transfer.prisoner?.name ?? 'Deleted prisoner'}</td>
                 <td>{transfer.fromFacility}</td>
                 <td>{transfer.toFacility}</td>
                 <td>{new Date(transfer.transferDate).toLocaleDateString()}</td>

@@ -12,7 +12,7 @@ const AllTransferHistory = () => {
     const fetchTransfers = async () => {
       try {
         const response = await axios.get('http://localhost:5000/api/transfer/history/');
-        setTransfers(response.data.transfers);
+        setTransfers(response.data.transfers || []);
         setLoading(false);
       } catch {
         setError('An error occurred while fetching transfer history.');
@@ -46,7 +46,7 @@ const AllTransferHistory = () => {
           <tbody>
             {transfers.map((transfer) => (
               <tr key={transfer._id}>
-                <td>{transfer.prisoner.name}</td>
+                <td>{transfer.prisoner?.name ?? 'Deleted prisoner'}</td>
                 <td>{transfer.fromFacility}</td>
                 <td>{transfer.toFacility}</td>
                 <td>{new Date(transfer.transferDate).toLocaleDateString()}</td>
