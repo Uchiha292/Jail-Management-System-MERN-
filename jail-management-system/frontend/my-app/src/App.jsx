@@ -1,32 +1,32 @@
-// App.js
+// App.jsx: every route in the app, grouped by who may open it
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import RoleSelectionRegister from './components/RoleSelectionRegister';
-import RoleSelectionLogin from './components/RoleSelectionLogin';
-import RegisterVisitor from './components/RegisterVisitor';
-import RegisterWarden from './components/RegisterWarden';
-import Login from './components/Login'; // The unified login component
-import LandingPage from './pages/LandingPage';
-import HomePage from './pages/HomePage';
-import VisitationRequest from './pages/VisitationRequest';
-import VisitationHistory from './pages/VisitationHistory';
-import GuidelinesPage from './pages/Guidelines';
+import RoleSelectionRegister from './pages/auth/RoleSelectionRegister';
+import RoleSelectionLogin from './pages/auth/RoleSelectionLogin';
+import RegisterVisitor from './pages/auth/RegisterVisitor';
+import RegisterWarden from './pages/auth/RegisterWarden';
+import Login from './pages/auth/Login'; // The unified login component
+import LandingPage from './pages/public/LandingPage';
+import VisitorHomePage from './pages/visitor/VisitorHomePage';
+import VisitationRequest from './pages/visitor/VisitationRequest';
+import VisitationHistory from './pages/visitor/VisitationHistory';
+import GuidelinesPage from './pages/public/Guidelines';
 
-import WardenHome from './pages/WardenHomePage';
-import JailerHomePage from './pages/JailerHomePage';
-import PrisonerManager from './pages/PrisonerManager';
-import VisitationHandle from './pages/VisitationHandle';
-import IncidentReports from './pages/IncidentReports';
-import CellManager from './pages/CellManager';
+import WardenHome from './pages/warden/WardenHomePage';
+import JailerHomePage from './pages/jailer/JailerHomePage';
+import PrisonerManager from './pages/jailer/PrisonerManager';
+import VisitationHandle from './pages/jailer/VisitationHandle';
+import IncidentReports from './pages/jailer/IncidentReports';
+import CellManager from './pages/jailer/CellManager';
 
-import ManageTransfers from './pages/ManageTransfers';
-import AllTransfers from './pages/AllTransfers';
-import PrisonerTransfers from './pages/PrisonerTransfers';
-import PendingTransfers from './pages/PendingTransfers';
-import GenerateReports from './pages/GenerateReports';
-import IncidentFreqReport from './pages/IncidentFreqReport';
-import PrisonerDemoReports from './pages/PrisonerDemReports';
-import ManageGuidelines from './pages/ManageGuidlines';
-import ManageJailers from './pages/ManageJailers';
+import ManageTransfers from './pages/warden/ManageTransfers';
+import AllTransfers from './pages/warden/AllTransfers';
+import PrisonerTransfers from './pages/warden/PrisonerTransfers';
+import PendingTransfers from './pages/warden/PendingTransfers';
+import GenerateReports from './pages/warden/GenerateReports';
+import IncidentFreqReport from './pages/warden/IncidentFreqReport';
+import PrisonerDemographicsReport from './pages/warden/PrisonerDemographicsReport';
+import ManageGuidelines from './pages/warden/ManageGuidelines';
+import ManageJailers from './pages/warden/ManageJailers';
 import ProtectedRoute from './components/ProtectedRoute';
 
 function App() {
@@ -57,7 +57,7 @@ function App() {
 
                 {/* Visitor Panel Routes */}
                 <Route element={<ProtectedRoute roles={['visitor']} />}>
-                    <Route path="/home" element={<HomePage />} />
+                    <Route path="/home" element={<VisitorHomePage />} />
                     <Route path="/visitation-request" element={<VisitationRequest />} />
                     <Route path="/visitation-history" element={<VisitationHistory />} />
                 </Route>
@@ -71,7 +71,7 @@ function App() {
                     <Route path="/warden/manage-transfers/pending" element={<PendingTransfers />} />
                     <Route path="/warden/reports" element={<GenerateReports />} />
                     <Route path="/warden/report/incident-frequency" element={<IncidentFreqReport />} />
-                    <Route path="/warden/report/prisoner-demographics" element={<PrisonerDemoReports />} />
+                    <Route path="/warden/report/prisoner-demographics" element={<PrisonerDemographicsReport />} />
                     <Route path="/warden/manage-guidelines" element={<ManageGuidelines />} />
                     <Route path="/warden/manage-jailers" element={<ManageJailers />} />
                 </Route>
