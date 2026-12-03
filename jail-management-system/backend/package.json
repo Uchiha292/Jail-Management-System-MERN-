@@ -7,7 +7,8 @@
     "dev": "nodemon index.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "check:routes": "node scripts/check-routes.js",
-    "fix:data": "node scripts/fix-data.js"
+    "fix:data": "node scripts/fix-data.js",
+    "seed": "node scripts/seed.js"
   },
   "keywords": [],
   "author": "",
