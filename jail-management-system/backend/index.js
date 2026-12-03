@@ -40,7 +40,7 @@ const app = express();
 app.use(
   cors({
     origin: "http://localhost:5173", // Frontend URL
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   })
 );
 app.use(bodyParser.json());
