@@ -96,4 +96,4 @@ JWT_SECRET=<random 64-char hex>
 SESSION_SECRET=<random 64-char hex>
 ```
 
-Generate random secrets with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI`, `JWT_SECRET` or `SESSION_SECRET` is missing.
+Generate random secrets with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI`, `JWT_SECRET` or `SESSION_SECRET` is missing. The `GOOGLE_*` values are optional: leave `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` empty to run without Google sign-in.
