@@ -10,7 +10,9 @@ body {
 /* Hero section */
 .hero {
   position: relative;
-  background: url('/images/jail-hero.jpg') no-repeat center center/cover;
+  /* The hero photo (/images/jail-hero.jpg) was never added to the repo, so it is
+     not referenced. To add one, put it in src/assets/ and use:
+     background: url('../assets/your-photo.jpg') no-repeat center center/cover; */
   height: 60vh;
   color: #fff;
   display: flex;

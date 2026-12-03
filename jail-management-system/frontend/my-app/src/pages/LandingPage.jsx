@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import '../styles/LandingPage.css'; // Add styles here
+import logo from '../assets/logo.jpeg';
 
 const LandingPage = () => {
     return (
@@ -15,7 +16,7 @@ const LandingPage = () => {
             {/* Main Content */}
             <main className="landing-content">
                 <div className="logo-container">
-                    <img src="src/assets/logo.jpeg" alt="Website Logo" className="logo" />
+                    <img src={logo} alt="Website Logo" className="logo" />
                 </div>
                 <h1 className="welcome-message">Welcome to the Jail Management System</h1>
             </main>
