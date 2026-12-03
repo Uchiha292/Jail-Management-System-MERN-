@@ -21,6 +21,7 @@ const AddIncident = async (req, res) => {
 
     const incidentAdded = new Incident({ prisoner, description, severity });
     await incidentAdded.save();
+    await incidentAdded.populate("prisoner"); // frontend shows the prisoner name
     res.status(201).json(incidentAdded);
   } catch (error) {
     res.status(500).json({ message: "Error creating incident", error });
