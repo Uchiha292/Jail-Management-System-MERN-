@@ -5,6 +5,13 @@ import BackButton from '../../components/BackButton';
 import '../../styles/VisitationRequest.css';
 import { getAuth } from '../../lib/auth';
 
+// Today as YYYY-MM-DD in the visitor's own time zone, for the date picker's minimum.
+const today = () => {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+
 function VisitationRequest() {
     const [prisonerId, setPrisonerId] = useState('');
     const [visitDate, setVisitDate] = useState('');
@@ -97,6 +104,7 @@ function VisitationRequest() {
                         id="visitDate"
                         value={visitDate}
                         onChange={(e) => setVisitDate(e.target.value)}
+                        min={today()}
                         className="form-input"
                         required
                     />
