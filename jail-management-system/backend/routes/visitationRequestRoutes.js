@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const VisitationRequest = require("../models/VisitationRequest"); // Adjust the import as necessary
+const { VISIT_STATUSES } = VisitationRequest;
 const Visitor = require("../models/Visitor"); // Assuming you have a Visitor model
 const Prisoner = require("../models/Prisoner"); // Assuming you have a Prisoner model
 const express = require('express');
@@ -107,11 +108,15 @@ router.put("/requests/:id", requireRole(...STAFF), async (req, res) => {
     return res.status(400).json({ message: "Invalid request ID format." });
   }
 
+  if (!VISIT_STATUSES.includes(status)) {
+    return res.status(400).json({ message: `status must be one of: ${VISIT_STATUSES.join(", ")}.` });
+  }
+
   try {
     const updatedRequest = await VisitationRequest.findByIdAndUpdate(
       id,
       { status },
-      { new: true } // Return the updated document
+      { new: true, runValidators: true } // Return the updated document
     );
 
     if (!updatedRequest) {

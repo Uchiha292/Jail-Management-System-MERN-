@@ -88,7 +88,8 @@ const PrisonerManager = () => {
       }
       setIsFormOpen(false);
     } catch (err) {
-      setError(currentPrisoner ? 'Failed to update prisoner.' : 'Failed to add prisoner.');
+      // The server explains cell problems, e.g. "Cell A-1 is full".
+      setError(err.response?.data?.message || (currentPrisoner ? 'Failed to update prisoner.' : 'Failed to add prisoner.'));
       console.error(err);
     } finally {
       setLoading(false);
@@ -147,10 +148,9 @@ const PrisonerManager = () => {
             <input
               type="text"
               name="cellNumber"
-              placeholder="Cell Number"
-              value={formData.cellNumber}
+              placeholder="Cell Number (optional, must be an existing cell)"
+              value={formData.cellNumber ?? ''}
               onChange={handleInputChange}
-              required
             />
             <div className="form-buttons">
               <button type="submit" className="btn btn-success">{currentPrisoner ? 'Update' : 'Add'}</button>

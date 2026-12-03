@@ -35,7 +35,7 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
 - **Frontend:** React, React Router, Axios, Redux, Create React App
 - **Backend:** Node.js, Express.js
 - **Database:** MongoDB (Atlas)
-- **Authentication:** JSON Web Tokens (JWT), Google OAuth (for visitors)
+- **Authentication:** JSON Web Tokens (JWT), optional Google sign-in for existing visitors
 - **Styling:** CSS (Vanilla)
 - **Other:** Bcrypt (for password hashing), Dotenv (for environment variables), Cors (for cross-origin requests)
 
@@ -62,7 +62,7 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
 3.  Create a `.env` file in the `backend` directory and add the environment variables as described below.
 4.  Start the backend server:
     ```bash
-    npm run dev  # Or 'npm start' depending on your package.json scripts
+    npm run dev  # restarts on file changes; use 'npm start' to run without watching
     ```
     The backend server should now be running on `http://localhost:5000`.
 
@@ -90,13 +90,16 @@ Copy `backend/.env.example` to `backend/.env` and fill in your own values. **Nev
 PORT=5000
 CORS_ORIGIN=http://localhost:5173   # frontend address(es), comma-separated
 MONGO_URI=mongodb+srv://<user>:<password>@<cluster-host>/<db-name>
-GOOGLE_CLIENT_ID=<your-google-client-id>
-GOOGLE_CLIENT_SECRET=<your-google-client-secret>
-GOOGLE_CALLBACK_URL=http://localhost:5000/auth/google/callback
+GOOGLE_CLIENT_ID=<your-google-client-id>   # optional
 JWT_SECRET=<random 64-char hex>
-SESSION_SECRET=<random 64-char hex>
 ```
 
-Generate random secrets with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI`, `JWT_SECRET` or `SESSION_SECRET` is missing. The `GOOGLE_*` values are optional: leave `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` empty to run without Google sign-in.
+Generate `JWT_SECRET` with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI` or `JWT_SECRET` is missing.
+
+Google sign-in is optional. It lets a visitor who already has an account sign in with a Google account that uses the same email; it cannot create an account, because registration needs a CNIC and contact number. To turn it on, create an OAuth client ID of type "Web application" in Google Cloud Console, add `http://localhost:5173` (and your deployed frontend address) to its authorised JavaScript origins, and set the same ID as `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/my-app/.env`. Leave both empty to run without it.
 
 The frontend talks to `http://localhost:5000` by default. To use another backend address, copy `frontend/my-app/.env.example` to `frontend/my-app/.env` and set `VITE_API_URL` (then restart `npm run dev` or rebuild). If the frontend itself is served from a different address, add it to the backend's `CORS_ORIGIN`.
+
+### Upgrading an existing database
+
+Databases created before the schema fixes may hold emails with capital letters (those accounts could no longer sign in) and prisoners whose `cellNumber` disagrees with the cell that lists them. From `backend`, run `npm run fix:data` to see what would change, then `npm run fix:data -- --apply` to change it. Anything it cannot decide by itself, such as two accounts whose emails differ only by case, is listed for you to fix by hand.

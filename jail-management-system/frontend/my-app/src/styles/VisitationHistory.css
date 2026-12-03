@@ -73,7 +73,7 @@
   font-weight: bold;
 }
 
-.status-rejected {
+.status-denied { /* the backend calls refused visits "Denied" */
   color: #f44336;
   font-weight: bold;
 }

@@ -8,6 +8,7 @@ const prisonerSchema = new mongoose.Schema({
   age: {
     type: Number,
     required: true,
+    min: 0,
   },
   crime: {
     type: String,
@@ -17,9 +18,10 @@ const prisonerSchema = new mongoose.Schema({
     type: String, // Example: "10 years"
     required: true,
   },
+  // Copy of the cellNo of the cell whose `prisoners` list holds this prisoner;
+  // empty when they are in no cell. Only services/cellAssignment.js sets it.
   cellNumber: {
     type: String,
-    required: true,
   },
 });
 

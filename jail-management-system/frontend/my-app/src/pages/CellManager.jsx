@@ -53,7 +53,7 @@ const CellManager = () => {
         await axios.delete(`/api/cells/${id}`); // Use your backend route
         setCells(cells.filter(c => c._id !== id));
       } catch (err) {
-        setError('Failed to delete cell.');
+        setError(err.response?.data?.message || 'Failed to delete cell.'); // e.g. cell still holds prisoners
         console.error(err);
       }
     }
@@ -66,14 +66,15 @@ const CellManager = () => {
     }
     try {
       // Use your backend route for adding prisoner to cell
-      const response = await axios.put('/api/cells/add-prisoner', {
+      await axios.put('/api/cells/add-prisoner', {
         cellID: cellId,
         PrisonerID: formData.prisoner
       });
-      // Update the local state to reflect the change (optional, depends on backend response)
-      setCells(cells.map(c => c._id === cellId ? response.data.GivenCell : c));
+      // Reload every cell: the prisoner may have been moved out of another one.
+      const response = await axios.get('/api/cells');
+      setCells(response.data);
     } catch (err) {
-      setError('Failed to add prisoner to cell.');
+      setError(err.response?.data?.message || 'Failed to add prisoner to cell.'); // e.g. "Cell A-1 is full"
       console.error(err);
     }
   };
@@ -89,7 +90,7 @@ const CellManager = () => {
         // Update the local state to reflect the change (optional, depends on backend response)
         setCells(cells.map(c => c._id === cellId ? response.data.GivenCell : c));
       } catch (err) {
-        setError('Failed to remove prisoner from cell.');
+        setError(err.response?.data?.message || 'Failed to remove prisoner from cell.');
         console.error(err);
       }
     }

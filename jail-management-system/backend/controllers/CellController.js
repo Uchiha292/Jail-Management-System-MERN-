@@ -1,5 +1,6 @@
 const Prisoner = require("../models/Prisoner");
 const Cell=require("../models/Cell");
+const { assignCell, CellAssignmentError } = require("../services/cellAssignment");
 
 const getAllCells = async (req, res) => {
   try {
@@ -42,10 +43,6 @@ const AddPrisonerToCell= async (req, res) => {
       return res.status(404).json({ message: "Cell not found" });
     }
 
-    if (GivenCell.prisoners.length >= GivenCell.capacity) {
-        return res.status(400).json({ message: "Cell has reached MAX capacity",GivenCell });
-      }
-
     const GivenPrisoner = await Prisoner.findById(PrisonerID);
     if (!GivenPrisoner) {
         return res.status(404).json({ message: "Prisoner not found" });
@@ -55,21 +52,32 @@ const AddPrisonerToCell= async (req, res) => {
         return res.status(400).json({ message: "Prisoner is already in this cell" });
       }
 
-      GivenCell.prisoners.push(GivenPrisoner._id);
-      await GivenCell.save();
-      await GivenCell.populate("prisoners"); // frontend renders names from this response
+      // Moves them out of their old cell too, and checks capacity.
+      await assignCell(GivenPrisoner, GivenCell.cellNo);
+      const updatedCell = await Cell.findById(cellID).populate("prisoners"); // frontend renders names from this response
 
-    res.status(200).json({message: "Prisoner Sucessfully added to cell", GivenCell });
+    res.status(200).json({message: "Prisoner Sucessfully added to cell", GivenCell: updatedCell });
   } catch (error) {
+    if (error instanceof CellAssignmentError) {
+      return res.status(error.status).json({ message: error.message });
+    }
     res.status(500).json({ message: "Error updating cell", error });
   }
 };
 
 const deleteCell = async (req, res) => {
   try {
-    const deletedCell = await Cell.findByIdAndDelete(req.params.id);
+    // Only an empty cell can go; otherwise its prisoners would point at a
+    // cell that no longer exists.
+    const deletedCell = await Cell.findOneAndDelete({ _id: req.params.id, prisoners: { $size: 0 } });
 
     if (!deletedCell) {
+      const cell = await Cell.findById(req.params.id);
+      if (cell) {
+        return res.status(400).json({
+          message: `Cell ${cell.cellNo} still holds ${cell.prisoners.length} prisoner(s). Move them out first.`,
+        });
+      }
       return res.status(404).json({ message: "Cell not found" });
     }
 
@@ -98,11 +106,10 @@ const RemovePrisonerFromCell= async (req, res) => {
           return res.status(400).json({ message: "Prisoner does not belong to the cell" });
         }
 
-        GivenCell.prisoners.splice(checkPrisoner, 1);
-        await GivenCell.save();
-        await GivenCell.populate("prisoners"); // frontend renders names from this response
+        await assignCell(GivenPrisoner, null); // also clears their cellNumber
+        const updatedCell = await Cell.findById(cellID).populate("prisoners"); // frontend renders names from this response
   
-      res.status(200).json({message: "Prisoner Sucessfully removed from cell", GivenCell });
+      res.status(200).json({message: "Prisoner Sucessfully removed from cell", GivenCell: updatedCell });
     } catch (error) {
       res.status(500).json({ message: "Error removing prisoner from cell", error });
     }

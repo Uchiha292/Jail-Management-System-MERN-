@@ -6,7 +6,8 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "check:routes": "node scripts/check-routes.js"
+    "check:routes": "node scripts/check-routes.js",
+    "fix:data": "node scripts/fix-data.js"
   },
   "keywords": [],
   "author": "",
@@ -18,11 +19,8 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "express-session": "^1.18.1",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.8.4",
-    "passport": "^0.7.0",
-    "passport-google-oauth20": "^2.0.0"
+    "mongoose": "^8.8.4"
   },
   "devDependencies": {
     "nodemon": "^3.1.7"
