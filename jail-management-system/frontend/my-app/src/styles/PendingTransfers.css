@@ -52,3 +52,17 @@
   .approve-button:hover {
     background-color: #218838;
   }
+
+  .reject-button {
+    padding: 5px 10px;
+    margin-left: 8px;
+    background-color: #dc3545;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .reject-button:hover {
+    background-color: #c82333;
+  }
