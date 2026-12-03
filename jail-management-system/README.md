@@ -84,13 +84,16 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
 
 ## Environment Variables
 
-Create a `.env` file in the `backend` directory (`jail-management-system/backend/.env`) with the following variables:
+Copy `backend/.env.example` to `backend/.env` and fill in your own values. **Never commit `.env`** — it is git-ignored.
 
 ```env
 PORT=5000
-MONGO_URI=mongodb+srv://SanaanAzfar:742004@cluster0.9eol5.mongodb.net/
-GOOGLE_CLIENT_ID=396729223726-co6nsgbplchnjg8efjf2cam969b4lq2k.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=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
-GOOGLE_CALLBACK_URL=http://localhost:5173/auth/google/callback
-JWT_SECRET=3d84e87eab9c9e8fdf85df34c23ba9232f57e92eabae623df82e9bcfe83e92d7
-SESSION_SECRET=your_session_secret_key_here # Add this for express-session if not already set
+MONGO_URI=mongodb+srv://<user>:<password>@<cluster-host>/<db-name>
+GOOGLE_CLIENT_ID=<your-google-client-id>
+GOOGLE_CLIENT_SECRET=<your-google-client-secret>
+GOOGLE_CALLBACK_URL=http://localhost:5000/auth/google/callback
+JWT_SECRET=<random 64-char hex>
+SESSION_SECRET=<random 64-char hex>
+```
+
+Generate random secrets with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI`, `JWT_SECRET` or `SESSION_SECRET` is missing.

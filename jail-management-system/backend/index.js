@@ -17,6 +17,18 @@ const wardenReportRoutes = require("./routes/wardenReportRoutes");
 const wardenRoutes = require('./routes/wardenRoutes');
 
 dotenv.config(); // Load environment variables
+
+// Fail fast instead of silently running with missing or default secrets.
+const REQUIRED_ENV = ["MONGO_URI", "JWT_SECRET", "SESSION_SECRET"];
+const missingEnv = REQUIRED_ENV.filter((key) => !process.env[key]);
+if (missingEnv.length > 0) {
+  console.error(
+    `Missing required environment variables: ${missingEnv.join(", ")}. ` +
+      "Copy backend/.env.example to backend/.env and fill them in."
+  );
+  process.exit(1);
+}
+
 connectDB(); // Connect to the database
 
 const app = express();
@@ -33,7 +45,7 @@ app.use(bodyParser.json());
 // Session Middleware: Enable session support
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || "your_secret_key", // Secret key for signing the session ID cookie
+    secret: process.env.SESSION_SECRET, // Secret key for signing the session ID cookie (required, checked at startup)
     resave: false, // Don't save session if unmodified
     saveUninitialized: true, // Create a session for uninitialized users
     cookie: { secure: false }, // For local development, set secure to false (for production, you may want to enable HTTPS and set secure to true)
