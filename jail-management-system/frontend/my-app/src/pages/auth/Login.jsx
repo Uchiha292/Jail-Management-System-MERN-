@@ -3,7 +3,7 @@ import { loginVisitor } from '../../api/visitors';
 import { loginJailer } from '../../api/jailers';
 import { loginWarden } from '../../api/wardens';
 import BackButton from '../../components/BackButton';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { setAuth } from '../../lib/auth';
 import '../../styles/LoginVisitor.css';
 
@@ -35,7 +35,11 @@ const Login = () => {
   const navigate = useNavigate();
   // Hooks must run on every render, so they come before the early return below.
   const [formData, setFormData] = useState({ email: '', password: '' });
-  const [errorMessage, setErrorMessage] = useState('');
+  // Set when lib/auth.js logged the user out because the account was deactivated.
+  const [searchParams] = useSearchParams();
+  const [errorMessage, setErrorMessage] = useState(
+    searchParams.get('reason') === 'deactivated' ? 'Your account has been deactivated. Contact a warden.' : ''
+  );
 
   const config = LOGIN_CONFIG[userType];
 
