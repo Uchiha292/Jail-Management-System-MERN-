@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { clearAuth } from '../auth';
 import '../styles/HomePage.css'; // Link to an updated CSS file
@@ -36,7 +35,7 @@ const HomePage = () => {
 
           <div className="card logout-card">
             <h2>Logout</h2>
-            <p>Securely log out of the system when you're done.</p>
+            <p>Securely log out of the system when you&apos;re done.</p>
             <Link className="btn" to="/" onClick={clearAuth}>Logout</Link>
           </div>
         </div>

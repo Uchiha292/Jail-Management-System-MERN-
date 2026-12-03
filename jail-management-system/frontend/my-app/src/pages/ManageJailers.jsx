@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import BackButton from '../components/BackButton';
 import '../styles/ManageJailers.css';
@@ -32,18 +32,19 @@ const ManageJailers = () => {
   };
 
   // Fetch all jailers
-  const fetchJailers = async () => {
+  const fetchJailers = useCallback(async () => {
     try {
       const response = await axios.get('http://localhost:5000/api/jailer');
       setJailers(response.data);
     } catch (err) {
-      showError(`Error fetching jailers: ${errorText(err)}`);
+      setError(`Error fetching jailers: ${errorText(err)}`);
+      setMessage('');
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchJailers();
-  }, []);
+  }, [fetchJailers]);
 
   // Function to add new jailer
   const handleAddJailer = async (e) => {

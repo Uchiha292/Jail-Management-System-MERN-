@@ -1,5 +1,5 @@
 // pages/CellManager.jsx
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import '../styles/CellManager.css'; // Create this file
 
@@ -11,7 +11,6 @@ const CellManager = () => {
 
   // State for Add/Edit form
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [currentCell, setCurrentCell] = useState(null);
   const [formData, setFormData] = useState({
     cellNo: '',
     capacity: '',
@@ -44,7 +43,6 @@ const CellManager = () => {
   };
 
   const handleAddCellClick = () => {
-    setCurrentCell(null);
     setFormData({ cellNo: '', capacity: '', prisoner: '' });
     setIsFormOpen(true);
   };
@@ -117,7 +115,6 @@ const CellManager = () => {
 
   const handleCancel = () => {
     setIsFormOpen(false);
-    setCurrentCell(null);
   };
 
   if (loading) return <div>Loading cells...</div>;
