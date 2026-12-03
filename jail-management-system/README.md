@@ -27,7 +27,7 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
 - **Visitation Management:** Streamlined process for visitors to request visits and for staff to approve/deny them.
 - **Incident Reporting:** Tools for Jailers to document and track incidents.
 - **Cell Management:** Assign and reassign inmates to cells.
-- **Transfer Management:** Oversee and approve inmate transfers (Warden).
+- **Transfer Management:** Oversee, approve or reject inmate transfers (Warden).
 - **Reporting:** Generate various reports for analytics and planning (Warden).
 
 ## Tech Stack

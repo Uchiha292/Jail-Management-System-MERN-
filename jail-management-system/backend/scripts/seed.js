@@ -83,7 +83,7 @@ const seed = async () => {
   await Transfer.create([
     { prisoner: byName["Kashif Mehmood"]._id, fromFacility: "Central Jail Lahore", toFacility: "District Jail Faisalabad", transferDate: daysFromNow(7) },
     { prisoner: byName["Saad Hussain"]._id, fromFacility: "Central Jail Lahore", toFacility: "Adiala Jail Rawalpindi", transferDate: daysFromNow(14) },
-    { prisoner: byName["Bilal Ahmed"]._id, fromFacility: "Central Jail Lahore", toFacility: "Camp Jail Lahore", transferDate: daysFromNow(-10), approved: true, approvalDate: daysFromNow(-12) },
+    { prisoner: byName["Bilal Ahmed"]._id, fromFacility: "Central Jail Lahore", toFacility: "Camp Jail Lahore", transferDate: daysFromNow(-10), status: "Approved", decisionDate: daysFromNow(-12) },
   ]);
 
   await Incident.create([

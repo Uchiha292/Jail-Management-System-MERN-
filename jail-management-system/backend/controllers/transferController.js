@@ -2,14 +2,28 @@ const Transfer = require("../models/Transfer");
 const mongoose = require("mongoose");
 const Prisoner = require("../models/Prisoner");
 
-//Transfering Prisoner
+const { TransferTransitionError } = Transfer;
+
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+// Request a prisoner's transfer. It waits as Pending until a warden decides it.
 const createTransfer = async (req, res) => {
   const { prisonerId, fromFacility, toFacility, transferDate} = req.body;
+
+  if (!isValidObjectId(prisonerId)) {
+    return res.status(400).json({ message: "Invalid prisoner ID format." });
+  }
 
   try {
     const prisoner = await Prisoner.findById(prisonerId);
     if (!prisoner) {
       return res.status(404).json({ message: "Prisoner not found" });
+    }
+
+    // One open request per prisoner: decide the pending one before asking again.
+    const pending = await Transfer.exists({ prisoner: prisoner._id, status: "Pending" });
+    if (pending) {
+      return res.status(409).json({ message: "This prisoner already has a pending transfer." });
     }
 
     const transfer = new Transfer({
@@ -22,6 +36,13 @@ const createTransfer = async (req, res) => {
     await transfer.save();
     res.status(201).json({ message: "Transfer request created", transfer });
   } catch (error) {
+    if (error.code === 11000) {
+      // Another request for this prisoner got in between the check and the save
+      return res.status(409).json({ message: "This prisoner already has a pending transfer." });
+    }
+    if (error.name === "ValidationError") {
+      return res.status(400).json({ message: error.message });
+    }
     res.status(500).json({ message: "Error creating transfer", error });
   }
 };
@@ -30,7 +51,7 @@ const createTransfer = async (req, res) => {
 const getTransferHistory = async (req, res) => {
   const { prisonerId } = req.params;
 
-  if (prisonerId && !mongoose.Types.ObjectId.isValid(prisonerId)) {
+  if (prisonerId && !isValidObjectId(prisonerId)) {
     return res.status(400).json({ message: "Invalid prisoner ID format." });
   }
 
@@ -65,30 +86,33 @@ const getTransfers = async (req, res) => {
   }
 };
 
-
-// Approving transfer of prisoner
-const approveTransfer = async (req, res) => {
+// A warden approves or rejects a pending transfer. On a 409 the body carries
+// the transfer as it now stands.
+const decideTransfer = (status, successMessage, errorMessage) => async (req, res) => {
   const { transferId } = req.params;
 
+  if (!isValidObjectId(transferId)) {
+    return res.status(400).json({ message: "Invalid transfer ID format." });
+  }
+
   try {
-    const transfer = await Transfer.findById(transferId);
-    if (!transfer) {
-      return res.status(404).json({ message: "Transfer not found" });
-    }
-
-    transfer.approved = true;
-    transfer.approvalDate = new Date();
-    await transfer.save();
-
-    res.status(200).json({ message: "Transfer approved", transfer });
+    const transfer = await Transfer.decide(transferId, status);
+    res.status(200).json({ message: successMessage, transfer });
   } catch (error) {
-    res.status(500).json({ message: "Error approving transfer", error });
+    if (error instanceof TransferTransitionError) {
+      return res.status(error.status).json({ message: error.message, transfer: error.transfer });
+    }
+    res.status(500).json({ message: errorMessage, error });
   }
 };
 
+const approveTransfer = decideTransfer("Approved", "Transfer approved", "Error approving transfer");
+const rejectTransfer = decideTransfer("Rejected", "Transfer rejected", "Error rejecting transfer");
+
+// Transfers waiting for a warden's decision
 const getUnapprovedTransfers = async (req, res) => {
   try {
-    const transfers = await Transfer.find({ approved: false })
+    const transfers = await Transfer.find({ status: "Pending" })
       .populate("prisoner", "name age crime")
       .sort({ transferDate: -1 });
 
@@ -103,5 +127,6 @@ module.exports = {
   getTransferHistory,
   getTransfers,
   approveTransfer,
+  rejectTransfer,
   getUnapprovedTransfers
 };
