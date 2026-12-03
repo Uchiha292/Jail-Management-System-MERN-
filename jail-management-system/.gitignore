@@ -1,7 +1,8 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+# any node_modules folder, at any depth (backend/node_modules was tracked by mistake)
+node_modules/
 /.pnp
 .pnp.js
 
