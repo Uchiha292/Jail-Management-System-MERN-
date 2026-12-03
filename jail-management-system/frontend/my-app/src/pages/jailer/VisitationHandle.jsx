@@ -25,25 +25,30 @@ const VisitationHandle = () => {
     fetchRequests();
   }, []);
 
-  const handleApprove = async (id) => {
+  const setStatus = (id, status) =>
+    setRequests((current) => current.map(req => req._id === id ? { ...req, status } : req));
+
+  // Only a Pending request can be decided. If someone else decided it first
+  // (or its date has passed), the server answers 409 with the request as it
+  // now stands: show that status instead of failing the whole page.
+  const decide = async (id, send, status, failMessage) => {
     try {
-      await approveVisit(id);
-      setRequests(requests.map(req => req._id === id ? { ...req, status: 'Approved' } : req));
+      await send(id);
+      setStatus(id, status);
     } catch (err) {
-      setError('Failed to approve request.');
+      const current = err.response?.status === 409 && err.response.data?.request;
+      if (current) {
+        setStatus(id, current.status);
+        alert(err.response.data.message);
+        return;
+      }
+      setError(failMessage);
       console.error(err);
     }
   };
 
-  const handleDeny = async (id) => {
-    try {
-      await denyVisit(id);
-      setRequests(requests.map(req => req._id === id ? { ...req, status: 'Denied' } : req));
-    } catch (err) {
-      setError('Failed to deny request.');
-      console.error(err);
-    }
-  };
+  const handleApprove = (id) => decide(id, approveVisit, 'Approved', 'Failed to approve request.');
+  const handleDeny = (id) => decide(id, denyVisit, 'Denied', 'Failed to deny request.');
 
   if (loading) return <div>Loading visitation requests...</div>;
   if (error) return <div>Error: {error}</div>;
