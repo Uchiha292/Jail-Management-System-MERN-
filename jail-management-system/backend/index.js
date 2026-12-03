@@ -59,40 +59,53 @@ app.use(passport.initialize()); // Initialize passport
 app.use(passport.session()); // Enable sessions
 
 // Google OAuth Setup
-passport.use(
-  new GoogleStrategy(
-    {
-      clientID: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-      callbackURL: process.env.GOOGLE_CALLBACK_URL,
-    },
-    async (accessToken, refreshToken, profile, done) => {
-      try {
-        // Check if the user already exists in the database
-        let user = await User.findOne({ googleId: profile.id });
-
-        if (!user) {
-          // If the user doesn't exist, create a new one
-          user = new User({
-            googleId: profile.id,
-            name: profile.displayName,
-            email: profile.emails[0].value,
-            profilePicture: profile.photos ? profile.photos[0].value : null, // Use profile picture if available
-          });
-
-          // Save the new user to the database
-          await user.save();
-        }
-
-        // Pass the user object to the next step (serialization)
-        return done(null, user);
-      } catch (err) {
-        console.error(err);
-        return done(err, null); // In case of an error
-      }
-    }
-  )
+// Optional: passport-google-oauth20 throws at startup when the client ID is
+// empty, which used to crash the whole server. Without credentials the rest of
+// the app runs normally and the /auth/google routes report "not configured".
+const googleOAuthEnabled = Boolean(
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
 );
+
+if (googleOAuthEnabled) {
+  passport.use(
+    new GoogleStrategy(
+      {
+        clientID: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        callbackURL: process.env.GOOGLE_CALLBACK_URL,
+      },
+      async (accessToken, refreshToken, profile, done) => {
+        try {
+          // Check if the user already exists in the database
+          let user = await User.findOne({ googleId: profile.id });
+
+          if (!user) {
+            // If the user doesn't exist, create a new one
+            user = new User({
+              googleId: profile.id,
+              name: profile.displayName,
+              email: profile.emails[0].value,
+              profilePicture: profile.photos ? profile.photos[0].value : null, // Use profile picture if available
+            });
+
+            // Save the new user to the database
+            await user.save();
+          }
+
+          // Pass the user object to the next step (serialization)
+          return done(null, user);
+        } catch (err) {
+          console.error(err);
+          return done(err, null); // In case of an error
+        }
+      }
+    )
+  );
+} else {
+  console.warn(
+    "Google sign-in disabled: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env to enable it."
+  );
+}
 
 // Serialize user to store in session
 passport.serializeUser((user, done) => {
@@ -105,21 +118,27 @@ passport.deserializeUser((user, done) => {
 });
 
 // Define Google OAuth Routes
-app.get(
-  "/auth/google",
-  passport.authenticate("google", {
-    scope: ["profile", "email"], // Request Google profile and email scope
-  })
-);
+if (googleOAuthEnabled) {
+  app.get(
+    "/auth/google",
+    passport.authenticate("google", {
+      scope: ["profile", "email"], // Request Google profile and email scope
+    })
+  );
 
-app.get(
-  "/auth/google/callback",
-  passport.authenticate("google", { failureRedirect: "/" }),
-  (req, res) => {
-    // Redirect to homepage or dashboard after successful authentication
-    res.redirect("/");
-  }
-);
+  app.get(
+    "/auth/google/callback",
+    passport.authenticate("google", { failureRedirect: "/" }),
+    (req, res) => {
+      // Redirect to homepage or dashboard after successful authentication
+      res.redirect("/");
+    }
+  );
+} else {
+  app.get(["/auth/google", "/auth/google/callback"], (req, res) => {
+    res.status(503).json({ message: "Google sign-in is not configured on this server." });
+  });
+}
 
 // Define your other routes
 app.use("/api/visitors", visitorRoutes); // Existing visitor routes
