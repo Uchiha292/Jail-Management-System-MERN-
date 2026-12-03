@@ -1,16 +1,21 @@
 // pages/IncidentReports.jsx
 import { useState, useEffect } from 'react';
 import { getIncidents, addIncident, updateIncident, deleteIncident } from '../../api/incidents';
+import ActionError from '../../components/ActionError';
 import '../../styles/IncidentReports.css';
 
 const IncidentReports = () => {
   const [incidents, setIncidents] = useState([]);
+  // Loading the list: only a failure here replaces the page.
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  // A failed add/edit/delete is shown on the page, which stays usable.
+  const [actionError, setActionError] = useState(null);
+  const [saving, setSaving] = useState(false);
 
-  // State for Add/Edit form
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [currentIncident, setCurrentIncident] = useState(null);
+  // The form: null = closed, { incident: null } = adding, { incident } = editing that incident
+  const [form, setForm] = useState(null);
+  const currentIncident = form?.incident ?? null;
   const [formData, setFormData] = useState({
     prisoner: '', // ID
     description: '',
@@ -23,7 +28,7 @@ const IncidentReports = () => {
       try {
         setIncidents(await getIncidents());
       } catch (err) {
-        setError('Failed to fetch incidents.');
+        setLoadError('Failed to fetch incidents.');
         console.error(err);
       } finally {
         setLoading(false);
@@ -38,28 +43,29 @@ const IncidentReports = () => {
   };
 
   const handleAddClick = () => {
-    setCurrentIncident(null);
+    setActionError(null);
     setFormData({ prisoner: '', description: '', severity: '' });
-    setIsFormOpen(true);
+    setForm({ incident: null });
   };
 
   const handleEditClick = (incident) => {
-    setCurrentIncident(incident);
+    setActionError(null);
+    setForm({ incident });
     setFormData({
       prisoner: incident.prisoner?._id ?? '', // null if the prisoner was deleted
       description: incident.description,
       severity: incident.severity
     });
-    setIsFormOpen(true);
   };
 
   const handleDeleteClick = async (id) => {
     if (window.confirm('Are you sure you want to delete this incident?')) {
+      setActionError(null);
       try {
         await deleteIncident(id);
         setIncidents(incidents.filter(i => i._id !== id));
       } catch (err) {
-        setError('Failed to delete incident.');
+        setActionError(err.response?.data?.message || 'Failed to delete incident.');
         console.error(err);
       }
     }
@@ -67,8 +73,8 @@ const IncidentReports = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError(null);
+    setSaving(true);
+    setActionError(null);
 
     try {
       if (currentIncident) {
@@ -80,32 +86,35 @@ const IncidentReports = () => {
         const added = await addIncident(formData);
         setIncidents([...incidents, added]);
       }
-      setIsFormOpen(false);
+      setForm(null);
     } catch (err) {
-      setError(currentIncident ? 'Failed to update incident.' : 'Failed to add incident.');
+      // The form stays open with what was typed
+      setActionError(err.response?.data?.message || (currentIncident ? 'Failed to update incident.' : 'Failed to add incident.'));
       console.error(err);
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
   const handleCancel = () => {
-    setIsFormOpen(false);
-    setCurrentIncident(null);
+    setForm(null);
+    setActionError(null);
   };
 
   if (loading) return <div>Loading incidents...</div>;
-  if (error) return <div>Error: {error}</div>;
+  if (loadError) return <div>Error: {loadError}</div>;
 
   return (
     <div className="incident-reports">
       <h1>Incident Reports</h1>
       <button onClick={handleAddClick} className="btn btn-primary">Add Incident</button>
+      {!form && <ActionError message={actionError} onDismiss={() => setActionError(null)} />}
 
-      {isFormOpen && (
+      {form && (
         <div className="form-overlay">
           <form onSubmit={handleSubmit} className="incident-form">
             <h2>{currentIncident ? 'Edit Incident' : 'Add New Incident'}</h2>
+            <ActionError message={actionError} onDismiss={() => setActionError(null)} />
             <input
               type="text"
               name="prisoner"
@@ -133,7 +142,9 @@ const IncidentReports = () => {
               <option value="High">High</option>
             </select>
             <div className="form-buttons">
-              <button type="submit" className="btn btn-success">{currentIncident ? 'Update' : 'Add'}</button>
+              <button type="submit" className="btn btn-success" disabled={saving}>
+                {saving ? 'Saving...' : currentIncident ? 'Update' : 'Add'}
+              </button>
               <button type="button" onClick={handleCancel} className="btn btn-secondary">Cancel</button>
             </div>
           </form>
