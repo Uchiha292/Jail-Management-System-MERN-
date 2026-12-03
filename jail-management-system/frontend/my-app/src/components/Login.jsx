@@ -10,19 +10,19 @@ import '../styles/LoginVisitor.css'; // Or a new shared style file
 // response holds the user's details.
 const LOGIN_CONFIG = {
   warden: {
-    endpoint: 'http://localhost:5000/api/warden/login',
+    endpoint: '/api/warden/login',
     redirectPath: '/warden/home',
     userKey: 'warden',
     title: 'Warden Login',
   },
   jailer: {
-    endpoint: 'http://localhost:5000/api/jailer/login',
+    endpoint: '/api/jailer/login',
     redirectPath: '/jailer/home',
     userKey: 'jailer',
     title: 'Jailer Login',
   },
   visitor: {
-    endpoint: 'http://localhost:5000/api/visitors/login',
+    endpoint: '/api/visitors/login',
     redirectPath: '/home',
     userKey: 'visitor',
     title: 'Visitor Login',

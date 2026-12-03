@@ -23,7 +23,7 @@ const PrisonerManager = () => {
   useEffect(() => {
     const fetchPrisoners = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/prisoners'); // Use your backend route
+        const response = await axios.get('/api/prisoners'); // Use your backend route
         setPrisoners(response.data);
       } catch (err) {
         setError('Failed to fetch prisoners.');
@@ -61,7 +61,7 @@ const PrisonerManager = () => {
   const handleDeleteClick = async (id) => {
     if (window.confirm('Are you sure you want to delete this prisoner?')) {
       try {
-        await axios.delete(`http://localhost:5000/api/prisoners/${id}`); // Use your backend route
+        await axios.delete(`/api/prisoners/${id}`); // Use your backend route
         setPrisoners(prisoners.filter(p => p._id !== id));
       } catch (err) {
         setError('Failed to delete prisoner.');
@@ -79,11 +79,11 @@ const PrisonerManager = () => {
       let response;
       if (currentPrisoner) {
         // Update existing prisoner
-        response = await axios.put(`http://localhost:5000/api/prisoners/${currentPrisoner._id}`, formData); // Use your backend route
+        response = await axios.put(`/api/prisoners/${currentPrisoner._id}`, formData); // Use your backend route
         setPrisoners(prisoners.map(p => p._id === currentPrisoner._id ? response.data.prisoner : p));
       } else {
         // Add new prisoner
-        response = await axios.post('http://localhost:5000/api/prisoners/add', formData); // Use your backend route
+        response = await axios.post('/api/prisoners/add', formData); // Use your backend route
         setPrisoners([...prisoners, response.data.prisoner]);
       }
       setIsFormOpen(false);

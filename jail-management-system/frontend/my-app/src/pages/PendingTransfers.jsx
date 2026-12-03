@@ -11,7 +11,7 @@ const PendingTransfers = () => {
   useEffect(() => {
     const fetchPendingTransfers = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/transfer/unapproved-transfers');
+        const response = await axios.get('/api/transfer/unapproved-transfers');
         setTransfers(response.data.transfers || []);
         setLoading(false);
       } catch {
@@ -27,7 +27,7 @@ const PendingTransfers = () => {
     const confirmApproval = window.confirm('Are you sure you want to approve this transfer?');
     if (confirmApproval) {
       try {
-        await axios.put(`http://localhost:5000/api/transfer/unapproved-transfers/approve/${transferId}`);
+        await axios.put(`/api/transfer/unapproved-transfers/approve/${transferId}`);
         setTransfers(transfers.filter(transfer => transfer._id !== transferId));
       } catch {
         setError('An error occurred while approving the transfer');

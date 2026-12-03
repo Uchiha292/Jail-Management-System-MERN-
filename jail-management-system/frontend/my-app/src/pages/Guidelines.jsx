@@ -11,7 +11,7 @@ const GuidelinesPage = () => {
   useEffect(() => {
     const fetchGuidelines = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/guidelines');
+        const response = await axios.get('/api/guidelines');
         setGuidelines(response.data);
       } catch {
         setError('Failed to load guidelines. Please try again later.');

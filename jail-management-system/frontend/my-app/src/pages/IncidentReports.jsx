@@ -21,7 +21,7 @@ const IncidentReports = () => {
   useEffect(() => {
     const fetchIncidents = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/incidents'); // Use your backend route
+        const response = await axios.get('/api/incidents'); // Use your backend route
         setIncidents(response.data);
       } catch (err) {
         setError('Failed to fetch incidents.');
@@ -57,7 +57,7 @@ const IncidentReports = () => {
   const handleDeleteClick = async (id) => {
     if (window.confirm('Are you sure you want to delete this incident?')) {
       try {
-        await axios.delete(`http://localhost:5000/api/incidents/${id}`); // Use your backend route
+        await axios.delete(`/api/incidents/${id}`); // Use your backend route
         setIncidents(incidents.filter(i => i._id !== id));
       } catch (err) {
         setError('Failed to delete incident.');
@@ -75,11 +75,11 @@ const IncidentReports = () => {
       let response;
       if (currentIncident) {
         // Update existing incident
-        response = await axios.put(`http://localhost:5000/api/incidents/${currentIncident._id}`, formData); // Use your backend route
+        response = await axios.put(`/api/incidents/${currentIncident._id}`, formData); // Use your backend route
         setIncidents(incidents.map(i => i._id === currentIncident._id ? response.data : i));
       } else {
         // Add new incident
-        response = await axios.post('http://localhost:5000/api/incidents/add', formData); // Use your backend route
+        response = await axios.post('/api/incidents/add', formData); // Use your backend route
         setIncidents([...incidents, response.data]);
       }
       setIsFormOpen(false);

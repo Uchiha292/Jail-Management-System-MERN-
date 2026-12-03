@@ -14,7 +14,7 @@ const VisitationHistory = () => {
     const fetchHistory = async () => {
       try {
         const response = await axios.get(
-          `http://localhost:5000/api/visitation-request/history/${encodeURIComponent(visitorEmail)}`
+          `/api/visitation-request/history/${encodeURIComponent(visitorEmail)}`
         );
         setHistory(response.data);
         setLoading(false);

@@ -88,6 +88,7 @@ Copy `backend/.env.example` to `backend/.env` and fill in your own values. **Nev
 
 ```env
 PORT=5000
+CORS_ORIGIN=http://localhost:5173   # frontend address(es), comma-separated
 MONGO_URI=mongodb+srv://<user>:<password>@<cluster-host>/<db-name>
 GOOGLE_CLIENT_ID=<your-google-client-id>
 GOOGLE_CLIENT_SECRET=<your-google-client-secret>
@@ -97,3 +98,5 @@ SESSION_SECRET=<random 64-char hex>
 ```
 
 Generate random secrets with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI`, `JWT_SECRET` or `SESSION_SECRET` is missing. The `GOOGLE_*` values are optional: leave `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` empty to run without Google sign-in.
+
+The frontend talks to `http://localhost:5000` by default. To use another backend address, copy `frontend/my-app/.env.example` to `frontend/my-app/.env` and set `VITE_API_URL` (then restart `npm run dev` or rebuild). If the frontend itself is served from a different address, add it to the backend's `CORS_ORIGIN`.

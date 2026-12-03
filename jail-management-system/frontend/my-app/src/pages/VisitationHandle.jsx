@@ -13,7 +13,7 @@ const VisitationHandle = () => {
     const fetchRequests = async () => {
       try {
         // Returns requests with visitor and prisoner details populated
-        const response = await axios.get('http://localhost:5000/api/visitation-requests');
+        const response = await axios.get('/api/visitation-requests');
         setRequests(response.data);
       } catch (err) {
         setError('Failed to fetch visitation requests.');
@@ -28,7 +28,7 @@ const VisitationHandle = () => {
 
   const handleApprove = async (id) => {
     try {
-      await axios.put('http://localhost:5000/api/visitation-requests/approve', { VisitationRequestID: id });
+      await axios.put('/api/visitation-requests/approve', { VisitationRequestID: id });
       setRequests(requests.map(req => req._id === id ? { ...req, status: 'Approved' } : req));
     } catch (err) {
       setError('Failed to approve request.');
@@ -38,7 +38,7 @@ const VisitationHandle = () => {
 
   const handleDeny = async (id) => {
     try {
-      await axios.put('http://localhost:5000/api/visitation-requests/deny', { VisitationRequestID: id });
+      await axios.put('/api/visitation-requests/deny', { VisitationRequestID: id });
       setRequests(requests.map(req => req._id === id ? { ...req, status: 'Denied' } : req));
     } catch (err) {
       setError('Failed to deny request.');
