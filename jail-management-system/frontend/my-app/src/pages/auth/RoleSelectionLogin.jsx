@@ -1,6 +1,6 @@
 // components/RoleSelectionLogin.jsx
 import { Link } from 'react-router-dom';
-import '../styles/RoleSelection.css'; // Create this for styling
+import '../../styles/RoleSelection.css';
 
 const RoleSelectionLogin = () => {
   return (

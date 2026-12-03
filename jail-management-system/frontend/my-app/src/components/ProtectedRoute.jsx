@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { getAuth, LOGIN_PATH_BY_ROLE } from '../auth';
+import { getAuth, LOGIN_PATH_BY_ROLE } from '../lib/auth';
 
 // Wraps a group of routes that only some roles may open, e.g.
 // <Route element={<ProtectedRoute roles={['warden']} />}> ... </Route>

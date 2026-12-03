@@ -1,7 +1,7 @@
 // pages/IncidentReports.jsx
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import '../styles/IncidentReports.css'; // Create this file
+import '../../styles/IncidentReports.css';
 
 const IncidentReports = () => {
   const [incidents, setIncidents] = useState([]);

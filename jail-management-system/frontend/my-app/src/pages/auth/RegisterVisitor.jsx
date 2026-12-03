@@ -2,9 +2,9 @@ import { useState } from 'react';
 import axios from 'axios';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { useNavigate } from 'react-router-dom';
-import '../styles/RegisterVisitor.css';
-import { setAuth } from '../auth';
-import BackButton from '../components/BackButton';
+import '../../styles/RegisterVisitor.css';
+import { setAuth } from '../../lib/auth';
+import BackButton from '../../components/BackButton';
 
 // Google sign-in shows only when a client ID is configured (frontend .env).
 // It must be the same ID as GOOGLE_CLIENT_ID in backend/.env.

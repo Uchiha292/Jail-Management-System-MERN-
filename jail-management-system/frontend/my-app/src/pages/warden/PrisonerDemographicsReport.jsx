@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import BackButton from '../components/BackButton';
-import '../styles/PrisonerDemoReports.css';
+import BackButton from '../../components/BackButton';
+import '../../styles/PrisonerDemographicsReport.css';
 
-const PrisonerDemoReports = () => {
+const PrisonerDemographicsReport = () => {
   const [demographics, setDemographics] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -54,4 +54,4 @@ const PrisonerDemoReports = () => {
   );
 };
 
-export default PrisonerDemoReports;
+export default PrisonerDemographicsReport;

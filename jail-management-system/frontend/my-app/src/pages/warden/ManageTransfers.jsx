@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import BackButton from '../components/BackButton';
-import '../styles/ManageTransfers.css';
+import BackButton from '../../components/BackButton';
+import '../../styles/ManageTransfers.css';
 
 const ManageTransfers = () => {
   return (

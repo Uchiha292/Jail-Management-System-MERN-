@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
-import BackButton from '../components/BackButton'; 
-import '../styles/PrisonerTransfers.css'; 
+import BackButton from '../../components/BackButton'; 
+import '../../styles/PrisonerTransfers.css'; 
 
 const PrisonerTransfers = () => {
   const [transfers, setTransfers] = useState([]);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import BackButton from '../components/BackButton';
-import '../styles/IncidentFreqReport.css';
+import BackButton from '../../components/BackButton';
+import '../../styles/IncidentFreqReport.css';
 
 const IncidentFreqReport = () => {
   const [reportData, setReportData] = useState([]);

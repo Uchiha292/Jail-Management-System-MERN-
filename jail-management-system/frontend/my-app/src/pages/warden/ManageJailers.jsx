@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import BackButton from '../components/BackButton';
-import '../styles/ManageJailers.css';
+import BackButton from '../../components/BackButton';
+import '../../styles/ManageJailers.css';
 
 // Turns an axios error into a readable message.
 const errorText = (err) => err.response?.data?.message || err.message || 'Unknown error occurred';

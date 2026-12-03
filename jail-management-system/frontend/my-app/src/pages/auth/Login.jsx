@@ -1,10 +1,9 @@
-// components/Login.jsx
 import { useState } from 'react';
 import axios from 'axios';
-import BackButton from './BackButton';
+import BackButton from '../../components/BackButton';
 import { useNavigate, useParams } from 'react-router-dom';
-import { setAuth } from '../auth';
-import '../styles/LoginVisitor.css'; // Or a new shared style file
+import { setAuth } from '../../lib/auth';
+import '../../styles/LoginVisitor.css';
 
 // Per-role login endpoint, where to go afterwards, and which key of the
 // response holds the user's details.

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { clearAuth } from '../auth';
-import '../styles/WardenHomePage.css'; // Import your CSS styles
+import { clearAuth } from '../../lib/auth';
+import '../../styles/WardenHomePage.css';
 
 const WardenHomePage = () => {
   return (

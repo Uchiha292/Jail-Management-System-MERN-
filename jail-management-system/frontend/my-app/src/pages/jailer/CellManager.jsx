@@ -1,7 +1,7 @@
 // pages/CellManager.jsx
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import '../styles/CellManager.css'; // Create this file
+import '../../styles/CellManager.css';
 
 const CellManager = () => {
   const [cells, setCells] = useState([]);

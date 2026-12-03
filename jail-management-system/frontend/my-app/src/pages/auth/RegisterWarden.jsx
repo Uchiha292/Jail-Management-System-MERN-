@@ -1,10 +1,9 @@
-// components/RegisterWarden.jsx
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import '../styles/RegisterVisitor.css'; // Reuse existing styles if similar
-import BackButton from '../components/BackButton';
-import { getAuth } from '../auth';
+import '../../styles/RegisterVisitor.css';
+import BackButton from '../../components/BackButton';
+import { getAuth } from '../../lib/auth';
 
 const RegisterWarden = () => {
   const [formData, setFormData] = useState({

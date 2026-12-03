@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import BackButton from '../components/BackButton';
-import '../styles/GuidelinesPage.css';
+import BackButton from '../../components/BackButton';
+import '../../styles/GuidelinesPage.css';
 
 const GuidelinesPage = () => {
   const [guidelines, setGuidelines] = useState([]);

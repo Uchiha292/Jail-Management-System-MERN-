@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import BackButton from '../components/BackButton';
-import '../styles/PendingTransfers.css';
+import BackButton from '../../components/BackButton';
+import '../../styles/PendingTransfers.css';
 
 const PendingTransfers = () => {
   const [transfers, setTransfers] = useState([]);

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import BackButton from "../components/BackButton";
+import BackButton from "../../components/BackButton";
 import axios from "axios";
-import "../styles/VisitationHistory.css";
-import { getAuth } from "../auth";
+import "../../styles/VisitationHistory.css";
+import { getAuth } from "../../lib/auth";
 
 const VisitationHistory = () => {
   const [history, setHistory] = useState([]);

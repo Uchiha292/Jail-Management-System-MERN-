@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
-import BackButton from '../components/BackButton';
-import '../styles/ManageGuidlines.css';
+import BackButton from '../../components/BackButton';
+import '../../styles/ManageGuidelines.css';
 
 const ManageGuidelines = () => {
   // States for Add Guideline form

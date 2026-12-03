@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { clearAuth } from '../auth';
-import '../styles/HomePage.css'; // Link to an updated CSS file
+import { clearAuth } from '../../lib/auth';
+import '../../styles/HomePage.css';
 
-const HomePage = () => {
+const VisitorHomePage = () => {
   return (
     <div className="home-page">
       <header className="hero">
@@ -44,4 +44,4 @@ const HomePage = () => {
   );
 };
 
-export default HomePage;
+export default VisitorHomePage;

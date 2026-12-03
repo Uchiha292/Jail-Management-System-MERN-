@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import '../styles/LandingPage.css'; // Add styles here
-import logo from '../assets/logo.jpeg';
+import '../../styles/LandingPage.css';
+import logo from '../../assets/logo.jpeg';
 
 const LandingPage = () => {
     return (

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import BackButton from '../components/BackButton';
-import '../styles/VisitationRequest.css';
-import { getAuth } from '../auth';
+import BackButton from '../../components/BackButton';
+import '../../styles/VisitationRequest.css';
+import { getAuth } from '../../lib/auth';
 
 function VisitationRequest() {
     const [prisonerId, setPrisonerId] = useState('');

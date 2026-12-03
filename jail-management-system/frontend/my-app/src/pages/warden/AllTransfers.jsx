@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import BackButton from '../components/BackButton';
-import '../styles/AllTransfers.css';
+import BackButton from '../../components/BackButton';
+import '../../styles/AllTransfers.css';
 
 const AllTransferHistory = () => {
   const [transfers, setTransfers] = useState([]);

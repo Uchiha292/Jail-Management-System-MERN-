@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import '../styles/RoleSelection.css';
+import '../../styles/RoleSelection.css';
 
 // Only visitors can sign themselves up. Staff accounts are created by a warden:
 // jailers from "Manage Jailers", wardens from "Add Warden". The one exception is

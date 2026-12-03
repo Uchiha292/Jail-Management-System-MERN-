@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { clearAuth } from '../auth';
-import '../styles/HomePage.css'; // Link to an updated CSS file
+import { clearAuth } from '../../lib/auth';
+import '../../styles/HomePage.css';
 
 
 const JailerHomePage = () => {

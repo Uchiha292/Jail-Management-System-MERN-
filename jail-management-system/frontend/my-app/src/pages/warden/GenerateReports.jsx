@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import BackButton from '../components/BackButton';
-import '../styles/GenerateReports.css';
+import BackButton from '../../components/BackButton';
+import '../../styles/GenerateReports.css';
 
 const GenerateReports = () => {
   return (

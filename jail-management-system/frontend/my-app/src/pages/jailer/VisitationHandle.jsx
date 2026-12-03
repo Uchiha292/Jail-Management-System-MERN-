@@ -1,7 +1,7 @@
 // pages/VisitationHandle.jsx
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import '../styles/VisitationHandle.css'; // Create this file
+import '../../styles/VisitationHandle.css';
 
 const VisitationHandle = () => {
   const [requests, setRequests] = useState([]);
