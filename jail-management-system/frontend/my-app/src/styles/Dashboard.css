@@ -24,7 +24,7 @@
 
 .dash-subtitle {
   margin: 6px 0 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
 }
 
 .dash-header-actions {
@@ -37,27 +37,27 @@
   display: inline-flex;
   align-items: center;
   padding: 9px 16px;
-  border-radius: 8px;
-  border: 1px solid #d1d5db;
-  background: #fff;
-  color: #111827;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-weight: 500;
   font-size: 0.92rem;
   text-decoration: none;
 }
 
 .dash-button:hover {
-  background: #f9fafb;
+  background: var(--color-surface-muted);
 }
 
 .dash-button--primary {
-  border-color: #2563eb;
-  background: #2563eb;
-  color: #fff;
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-surface);
 }
 
 .dash-button--primary:hover {
-  background: #1d4ed8;
+  background: var(--color-primary-hover);
 }
 
 /* Figure cards */
@@ -73,10 +73,10 @@
   flex-direction: column;
   gap: 4px;
   padding: 18px;
-  border: 1px solid #e5e7eb;
-  border-top: 3px solid #e5e7eb;
-  border-radius: 10px;
-  background: #fff;
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
   color: inherit;
   text-decoration: none;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -84,15 +84,15 @@
 
 a.stat-card:hover {
   border-color: #c7cdd6;
-  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.06);
+  box-shadow: var(--shadow-sm);
 }
 
-.stat-card--attention { border-top-color: #f59e0b; }
-.stat-card--danger { border-top-color: #dc2626; }
-.stat-card--good { border-top-color: #16a34a; }
+.stat-card--attention { border-top-color: var(--color-warning); }
+.stat-card--danger { border-top-color: var(--color-danger); }
+.stat-card--good { border-top-color: var(--color-success); }
 
 .stat-label {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.85rem;
   font-weight: 500;
 }
@@ -106,7 +106,7 @@ a.stat-card:hover {
 
 .stat-detail {
   min-height: 1.3em;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.82rem;
 }
 
@@ -133,9 +133,9 @@ a.stat-card:hover {
 }
 
 .panel {
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .panel-header {
@@ -143,7 +143,7 @@ a.stat-card:hover {
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  border-bottom: 1px solid #f0f1f3;
+  border-bottom: 1px solid var(--color-divider);
 }
 
 .panel-title {
@@ -153,7 +153,7 @@ a.stat-card:hover {
 }
 
 .panel-link {
-  color: #2563eb;
+  color: var(--color-primary);
   font-size: 0.85rem;
   font-weight: 500;
   text-decoration: none;
@@ -170,7 +170,7 @@ a.stat-card:hover {
 }
 
 .panel-body li + li {
-  border-top: 1px solid #f0f1f3;
+  border-top: 1px solid var(--color-divider);
 }
 
 .panel-row {
@@ -184,7 +184,7 @@ a.stat-card:hover {
 }
 
 .panel-row--link:hover {
-  background: #f9fafb;
+  background: var(--color-surface-muted);
 }
 
 .panel-row-text {
@@ -201,7 +201,7 @@ a.stat-card:hover {
 }
 
 .panel-row-meta {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.82rem;
 }
 
@@ -212,12 +212,12 @@ a.stat-card:hover {
 .panel-message {
   margin: 0;
   padding: 18px;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.92rem;
 }
 
 .panel-message--error {
-  color: #b91c1c;
+  color: var(--color-danger-strong);
 }
 
 .panel-skeleton {
@@ -227,28 +227,13 @@ a.stat-card:hover {
   padding: 18px;
 }
 
-/* Badges */
-.badge {
-  display: inline-block;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.badge--attention { background: #fef3c7; color: #92400e; }
-.badge--good { background: #dcfce7; color: #166534; }
-.badge--danger { background: #fee2e2; color: #991b1b; }
-.badge--neutral { background: #f3f4f6; color: #374151; }
-
 /* Occupancy bar */
 .meter {
   display: block;
   height: 6px;
   margin-top: 6px;
-  border-radius: 999px;
-  background: #e5e7eb;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
   overflow: hidden;
 }
 
@@ -256,32 +241,11 @@ a.stat-card:hover {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #2563eb;
+  background: var(--color-primary);
 }
 
-.meter-fill--high { background: #f59e0b; }
-.meter-fill--full { background: #dc2626; }
-
-/* Loading placeholders */
-.skeleton {
-  display: block;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #eef0f3 25%, #f6f7f9 50%, #eef0f3 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.2s infinite;
-}
-
-.skeleton-value { width: 56px; height: 2rem; margin: 2px 0; }
-.skeleton-line { width: 70%; height: 0.8rem; }
-
-@keyframes skeleton-shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; }
-}
+.meter-fill--high { background: var(--color-warning); }
+.meter-fill--full { background: var(--color-danger); }
 
 /* The visitor's next-visit card */
 .next-visit {
@@ -292,18 +256,18 @@ a.stat-card:hover {
   gap: 16px;
   margin-bottom: 24px;
   padding: 22px;
-  border: 1px solid #e5e7eb;
-  border-left: 4px solid #2563eb;
-  border-radius: 10px;
-  background: #fff;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
-.next-visit--Pending { border-left-color: #f59e0b; }
-.next-visit--Approved { border-left-color: #16a34a; }
+.next-visit--Pending { border-left-color: var(--color-warning); }
+.next-visit--Approved { border-left-color: var(--color-success); }
 
 .next-visit-label {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -318,7 +282,7 @@ a.stat-card:hover {
 
 .next-visit-meta {
   margin: 0;
-  color: #4b5563;
+  color: var(--color-text-secondary);
 }
 
 .next-visit-empty .next-visit-title {

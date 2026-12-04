@@ -1,93 +1,128 @@
-// pages/VisitationHandle.jsx
-import { useState, useEffect } from 'react';
-import { getVisitReviewQueue, approveVisit, denyVisit } from '../../api/visitationRequests';
-import ActionError from '../../components/ActionError';
-import '../../styles/VisitationHandle.css';
+import { useEffect, useState } from 'react';
+import { approveVisit, denyVisit, getVisitReviewQueue } from '../../api/visitationRequests';
+import Alert from '../../components/Alert';
+import { Badge, LoadingRows, PageHeader } from '../../components/ui';
+import { daysFromToday, formatDay, relativeDay } from '../../lib/dates';
+
+const TABS = ['Pending', 'Approved', 'Denied', 'All'];
 
 const VisitationHandle = () => {
   const [requests, setRequests] = useState([]);
-  // Loading the list: only a failure here replaces the page.
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  // A failed approve/deny is shown above the table, which stays usable.
-  const [actionError, setActionError] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState('Pending');
+  const [busy, setBusy] = useState(null);
 
-  // Fetch visitation requests on component mount
   useEffect(() => {
-    const fetchRequests = async () => {
-      try {
-        // Returns requests with visitor and prisoner details populated
-        setRequests(await getVisitReviewQueue());
-      } catch (err) {
-        setLoadError('Failed to fetch visitation requests.');
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchRequests();
+    getVisitReviewQueue()
+      .then(setRequests)
+      .catch(() => setLoadError("Couldn't load visit requests. Refresh to try again."))
+      .finally(() => setLoading(false));
   }, []);
 
   const setStatus = (id, status) =>
-    setRequests((current) => current.map(req => req._id === id ? { ...req, status } : req));
+    setRequests((current) => current.map((r) => (r._id === id ? { ...r, status } : r)));
 
   // Only a Pending request can be decided. If someone else decided it first
   // (or its date has passed), the server answers 409 with the request as it
   // now stands: show that status, and the server's reason above the table.
-  const decide = async (id, send, status, failMessage) => {
-    setActionError(null);
+  const decide = async (request, send, status) => {
+    setError('');
+    setBusy(request._id);
     try {
-      await send(id);
-      setStatus(id, status);
+      await send(request._id);
+      setStatus(request._id, status);
     } catch (err) {
       const current = err.response?.status === 409 && err.response.data?.request;
-      if (current) setStatus(id, current.status);
-      setActionError(err.response?.data?.message || failMessage);
-      console.error(err);
+      if (current) setStatus(request._id, current.status);
+      setError(err.response?.data?.message || `Couldn't ${status === 'Approved' ? 'approve' : 'deny'} the request.`);
+    } finally {
+      setBusy(null);
     }
   };
 
-  const handleApprove = (id) => decide(id, approveVisit, 'Approved', 'Failed to approve request.');
-  const handleDeny = (id) => decide(id, denyVisit, 'Denied', 'Failed to deny request.');
-
-  if (loading) return <div>Loading visitation requests...</div>;
-  if (loadError) return <div>Error: {loadError}</div>;
+  const count = (status) => (status === 'All' ? requests.length : requests.filter((r) => r.status === status).length);
+  // Pending: soonest visit first, since those need deciding first. Others: newest visit first.
+  const shown = requests
+    .filter((r) => tab === 'All' || r.status === tab)
+    .sort((a, b) => (tab === 'Pending' ? 1 : -1) * (new Date(a.visitDate) - new Date(b.visitDate)));
 
   return (
-    <div className="visitation-handle">
-      <h1>Visitation Management</h1>
-      <ActionError message={actionError} onDismiss={() => setActionError(null)} />
-      <table className="visitation-table">
-        <thead>
-          <tr>
-            <th>Visitor Name</th>
-            <th>Prisoner Name</th>
-            <th>Visit Date</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {requests.map(request => (
-            <tr key={request._id}>
-              <td>{request.visitorId?.name || 'N/A'}</td> {/* Assuming visitorId populates name */}
-              <td>{request.prisonerId?.name || 'N/A'}</td> {/* Assuming prisonerId populates name */}
-              <td>{new Date(request.visitDate).toLocaleDateString()}</td>
-              <td>{request.status}</td>
-              <td>
-                {request.status === 'Pending' && (
-                  <>
-                    <button onClick={() => handleApprove(request._id)} className="btn btn-success">Approve</button>
-                    <button onClick={() => handleDeny(request._id)} className="btn btn-danger">Deny</button>
-                  </>
-                )}
-                {request.status !== 'Pending' && <span>-</span>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="ui-page ui-page--wide">
+      <PageHeader title="Visit requests" subtitle="Approve or deny visitors' requests. A request whose date has passed can only be denied." />
+
+      <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
+
+      <section className="ui-card">
+        <div className="ui-toolbar">
+          <div className="ui-tabs" role="group" aria-label="Filter by status">
+            {TABS.map((status) => (
+              <button key={status} type="button" className="ui-tab" aria-pressed={tab === status} onClick={() => setTab(status)}>
+                {status}
+                <span className="ui-tab-count">{count(status)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {loading ? (
+          <LoadingRows />
+        ) : loadError ? (
+          <Alert tone="error">{loadError}</Alert>
+        ) : shown.length === 0 ? (
+          <p className="ui-empty">{tab === 'Pending' ? 'No requests waiting. All caught up.' : 'Nothing here.'}</p>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Visit date</th>
+                  <th>Visitor</th>
+                  <th>Prisoner</th>
+                  <th>Status</th>
+                  <th className="ui-th-actions"><span className="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const passed = daysFromToday(r.visitDate) < 0;
+                  const pending = r.status === 'Pending';
+                  return (
+                    <tr key={r._id}>
+                      <td>
+                        <strong>{formatDay(r.visitDate)}</strong>
+                        {pending && (
+                          <div className={passed ? 'ui-text-danger' : 'ui-cell-muted'}>{passed ? 'Date passed' : relativeDay(r.visitDate)}</div>
+                        )}
+                      </td>
+                      <td>
+                        {r.visitorId?.name ?? 'Unknown visitor'}
+                        {r.visitorId?.contact && <div className="ui-cell-muted">{r.visitorId.contact}</div>}
+                      </td>
+                      <td>{r.prisonerId?.name ?? 'Unknown prisoner'}</td>
+                      <td><Badge>{r.status}</Badge></td>
+                      <td>
+                        {pending && (
+                          <div className="ui-cell-actions">
+                            {!passed && (
+                              <button type="button" className="ui-button ui-button--small ui-button--primary" disabled={busy === r._id} onClick={() => decide(r, approveVisit, 'Approved')}>
+                                Approve
+                              </button>
+                            )}
+                            <button type="button" className="ui-button ui-button--small ui-button--danger" disabled={busy === r._id} onClick={() => decide(r, denyVisit, 'Denied')}>
+                              Deny
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

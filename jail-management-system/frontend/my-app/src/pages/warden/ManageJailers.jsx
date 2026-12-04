@@ -1,191 +1,166 @@
-import { useState, useEffect, useCallback } from 'react';
-import { getJailers, addJailer, updateJailer, changeJailerStatus } from '../../api/jailers';
-import '../../styles/ManageJailers.css';
+import { useEffect, useState } from 'react';
+import { addJailer, changeJailerStatus, getJailers, updateJailer } from '../../api/jailers';
+import Alert from '../../components/Alert';
+import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
 
-// Turns an axios error into a readable message.
-const errorText = (err) => err.response?.data?.message || err.message || 'Unknown error occurred';
+const message = (err, fallback) => err.response?.data?.message || fallback;
 
 const ManageJailers = () => {
-  // States for Add Jailer form
-  const [addName, setAddName] = useState('');
-  const [addEmail, setAddEmail] = useState('');
-  const [addPassword, setAddPassword] = useState('');
-
-  // States for Update Jailer form (filled in by the "Edit" button)
-  const [jailerId, setJailerId] = useState('');
-  const [updateName, setUpdateName] = useState('');
-  const [updateEmail, setUpdateEmail] = useState('');
-  const [updatePassword, setUpdatePassword] = useState('');
-
   const [jailers, setJailers] = useState([]);
-  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [busy, setBusy] = useState(null);
 
-  const showMessage = (text) => {
-    setMessage(text);
-    setError('');
-  };
-  const showError = (text) => {
-    setError(text);
-    setMessage('');
-  };
+  // The dialog: null = closed, { jailer: null } = adding, { jailer } = editing
+  const [form, setForm] = useState(null);
+  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const editing = form?.jailer ?? null;
 
-  // Fetch all jailers
-  const fetchJailers = useCallback(async () => {
-    try {
-      setJailers(await getJailers());
-    } catch (err) {
-      setError(`Error fetching jailers: ${errorText(err)}`);
-      setMessage('');
-    }
-  }, []);
+  const reload = () => getJailers().then(setJailers);
 
   useEffect(() => {
-    fetchJailers();
-  }, [fetchJailers]);
+    reload()
+      .catch(() => setLoadError("Couldn't load jailers. Refresh to try again."))
+      .finally(() => setLoading(false));
+  }, []);
 
-  // Function to add new jailer
-  const handleAddJailer = async (e) => {
+  const openForm = (jailer) => {
+    setFormError('');
+    setFormData({ name: jailer?.name ?? '', email: jailer?.email ?? '', password: '' });
+    setForm({ jailer });
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setSaving(true);
+    setFormError('');
     try {
-      const data = await addJailer({
-        name: addName,
-        email: addEmail,
-        password: addPassword,
-      });
-      showMessage(data.message);
-      setAddName('');
-      setAddEmail('');
-      setAddPassword('');
-      fetchJailers(); // Re-fetch jailers after adding
+      if (editing) {
+        // A blank password keeps the current one.
+        const changes = { name: formData.name, email: formData.email };
+        if (formData.password) changes.password = formData.password;
+        await updateJailer(editing._id, changes);
+        setSuccess(`Saved ${formData.name}.`);
+      } else {
+        await addJailer(formData);
+        setSuccess(`Added ${formData.name}. They can log in with ${formData.email}.`);
+      }
+      setError('');
+      setForm(null);
+      await reload();
     } catch (err) {
-      showError(`Error adding jailer: ${errorText(err)}`);
+      setFormError(message(err, "Couldn't save the jailer."));
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleEditClick = (jailer) => {
-    setJailerId(jailer._id);
-    setUpdateName(jailer.name);
-    setUpdateEmail(jailer.email);
-    setUpdatePassword('');
-  };
-
-  const handleCancelEdit = () => {
-    setJailerId('');
-    setUpdateName('');
-    setUpdateEmail('');
-    setUpdatePassword('');
-  };
-
-  // Function to update jailer. Only non-empty fields are sent, so leaving the
-  // password blank keeps the current one.
-  const handleUpdateJailer = async (e) => {
-    e.preventDefault();
-    const updates = {};
-    if (updateName) updates.name = updateName;
-    if (updateEmail) updates.email = updateEmail;
-    if (updatePassword) updates.password = updatePassword;
-
-    try {
-      const data = await updateJailer(jailerId, updates);
-      showMessage(data.message);
-      handleCancelEdit();
-      fetchJailers(); // Re-fetch jailers after update
-    } catch (err) {
-      showError(`Error updating jailer: ${errorText(err)}`);
-    }
-  };
-
-  // Function to toggle activation
-  const handleToggleActive = async (jailer) => {
+  const handleToggle = async (jailer) => {
     const action = jailer.isActive ? 'deactivate' : 'activate';
-    if (!window.confirm(`Are you sure you want to ${action} this jailer?`)) return;
-
+    const warning = jailer.isActive ? ' They will be logged out and unable to log in.' : '';
+    if (!window.confirm(`${action === 'deactivate' ? 'Deactivate' : 'Activate'} ${jailer.name}?${warning}`)) return;
+    setBusy(jailer._id);
     try {
       const data = await changeJailerStatus(jailer._id, action);
-      showMessage(data.message);
-      fetchJailers();
+      setSuccess(data.message);
+      setError('');
+      await reload();
     } catch (err) {
-      showError(`Error toggling jailer status: ${errorText(err)}`);
+      setError(message(err, `Couldn't ${action} the jailer.`));
+      setSuccess('');
+    } finally {
+      setBusy(null);
     }
   };
 
+  const active = jailers.filter((j) => j.isActive).length;
+
   return (
-    <div className="manage-jailers-container">
-      <h2>Manage Jailers</h2>
+    <div className="ui-page">
+      <PageHeader title="Jailers" subtitle={loading ? null : `${active} active · ${jailers.length - active} deactivated`}>
+        <button type="button" className="ui-button ui-button--primary" onClick={() => openForm(null)}>Add jailer</button>
+      </PageHeader>
 
-      {message && <p className="success-message">{message}</p>}
-      {error && <p className="error-message">{error}</p>}
+      <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
+      <Alert tone="success" onDismiss={() => setSuccess('')}>{success}</Alert>
 
-      {/* Add Jailer Form */}
-      <form onSubmit={handleAddJailer} className="jailer-form">
-        <h3>Add Jailer</h3>
-        <input
-          type="text"
-          placeholder="Name"
-          value={addName}
-          onChange={(e) => setAddName(e.target.value)}
-          required
-        />
-        <input
-          type="email"
-          placeholder="Email"
-          value={addEmail}
-          onChange={(e) => setAddEmail(e.target.value)}
-          required
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={addPassword}
-          onChange={(e) => setAddPassword(e.target.value)}
-          required
-        />
-        <button type="submit">Add Jailer</button>
-      </form>
+      <section className="ui-card">
+        {loading ? (
+          <LoadingRows />
+        ) : loadError ? (
+          <Alert tone="error">{loadError}</Alert>
+        ) : jailers.length === 0 ? (
+          <p className="ui-empty">No jailers yet. Add one so they can log in.</p>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Status</th>
+                  <th className="ui-th-actions"><span className="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {jailers.map((j) => (
+                  <tr key={j._id}>
+                    <td><strong>{j.name}</strong></td>
+                    <td>{j.email}</td>
+                    <td><Badge>{j.isActive ? 'Active' : 'Deactivated'}</Badge></td>
+                    <td>
+                      <div className="ui-cell-actions">
+                        <button type="button" className="ui-button ui-button--small" onClick={() => openForm(j)}>Edit</button>
+                        <button
+                          type="button"
+                          className={`ui-button ui-button--small${j.isActive ? ' ui-button--danger' : ''}`}
+                          disabled={busy === j._id}
+                          onClick={() => handleToggle(j)}
+                        >
+                          {j.isActive ? 'Deactivate' : 'Activate'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
-      {/* Update Jailer Form: shown after clicking "Edit" on a jailer below */}
-      {jailerId && (
-        <form onSubmit={handleUpdateJailer} className="jailer-form">
-          <h3>Update Jailer</h3>
-          <input
-            type="text"
-            placeholder="New Name"
-            value={updateName}
-            onChange={(e) => setUpdateName(e.target.value)}
-            required
-          />
-          <input
-            type="email"
-            placeholder="New Email"
-            value={updateEmail}
-            onChange={(e) => setUpdateEmail(e.target.value)}
-            required
-          />
-          <input
-            type="password"
-            placeholder="New Password (leave blank to keep current)"
-            value={updatePassword}
-            onChange={(e) => setUpdatePassword(e.target.value)}
-          />
-          <button type="submit">Update Jailer</button>
-          <button type="button" onClick={handleCancelEdit}>Cancel</button>
-        </form>
-      )}
-
-      {/* List of Jailers */}
-      <h3>All Jailers</h3>
-      <ul className="jailer-list">
-        {jailers.map((jailer) => (
-          <li key={jailer._id}>
-            <span>{jailer.name} ({jailer.email}) - {jailer.isActive ? 'Active' : 'Inactive'}</span>
-            <button onClick={() => handleEditClick(jailer)}>Edit</button>
-            <button onClick={() => handleToggleActive(jailer)}>
-              {jailer.isActive ? 'Deactivate' : 'Activate'}
+      <Dialog open={!!form} title={editing ? `Edit ${editing.name}` : 'Add a jailer'} onClose={() => setForm(null)}>
+        <form onSubmit={handleSubmit}>
+          <Alert tone="error" onDismiss={() => setFormError('')}>{formError}</Alert>
+          <Field id="jailer-name" label="Full name">
+            <input id="jailer-name" className="ui-input" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required />
+          </Field>
+          <Field id="jailer-email" label="Email" hint="They log in with this address.">
+            <input id="jailer-email" type="email" className="ui-input" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} required />
+          </Field>
+          <Field id="jailer-password" label={editing ? 'New password' : 'Password'} hint={editing ? 'Leave blank to keep the current password.' : undefined}>
+            <input
+              id="jailer-password"
+              type="password"
+              autoComplete="new-password"
+              className="ui-input"
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              required={!editing}
+            />
+          </Field>
+          <div className="ui-actions" style={{ marginTop: 0 }}>
+            <button type="submit" className="ui-button ui-button--primary" disabled={saving}>
+              {saving ? 'Saving…' : editing ? 'Save changes' : 'Add jailer'}
             </button>
-          </li>
-        ))}
-      </ul>
+            <button type="button" className="ui-button" onClick={() => setForm(null)}>Cancel</button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 };

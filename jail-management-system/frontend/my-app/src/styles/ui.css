@@ -25,15 +25,15 @@
 
 .ui-page-subtitle {
   margin: 6px 0 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
 }
 
 .ui-card {
   margin-bottom: 20px;
   padding: 20px;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .ui-card-title {
@@ -86,34 +86,34 @@
 .ui-label {
   font-size: 0.88rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-label);
 }
 
 .ui-hint {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.8rem;
 }
 
 .ui-input {
   width: 100%;
   padding: 9px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: #fff;
-  color: #111827;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 0.95rem;
 }
 
 .ui-input:focus {
-  border-color: #2563eb;
+  border-color: var(--color-primary);
   outline: none;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  box-shadow: var(--focus-ring);
 }
 
 .ui-input[readonly] {
-  background: #f9fafb;
-  color: #4b5563;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
 }
 
 textarea.ui-input {
@@ -135,10 +135,10 @@ textarea.ui-input {
   justify-content: center;
   gap: 6px;
   padding: 9px 16px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: #fff;
-  color: #111827;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 0.92rem;
   font-weight: 500;
   line-height: 1.2;
@@ -147,26 +147,26 @@ textarea.ui-input {
 }
 
 .ui-button:hover:not(:disabled) {
-  background: #f9fafb;
+  background: var(--color-surface-muted);
 }
 
 .ui-button--primary {
-  border-color: #2563eb;
-  background: #2563eb;
-  color: #fff;
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-surface);
 }
 
 .ui-button--primary:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: var(--color-primary-hover);
 }
 
 .ui-button--danger {
-  border-color: #fecaca;
-  color: #b91c1c;
+  border-color: var(--color-danger-border);
+  color: var(--color-danger-strong);
 }
 
 .ui-button--danger:hover:not(:disabled) {
-  background: #fef2f2;
+  background: var(--color-danger-soft);
 }
 
 .ui-button--small {
@@ -183,13 +183,13 @@ textarea.ui-input {
   margin-bottom: 16px;
   padding: 10px 14px;
   border: 1px solid;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 0.92rem;
 }
 
-.ui-alert--error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
-.ui-alert--success { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
-.ui-alert--info { border-color: #bfdbfe; background: #eff6ff; color: #1e40af; }
+.ui-alert--error { border-color: var(--color-danger-border); background: var(--color-danger-soft); color: var(--color-danger-text); }
+.ui-alert--success { border-color: var(--color-success-border); background: var(--color-success-soft); color: var(--color-success-text); }
+.ui-alert--info { border-color: var(--color-primary-border); background: var(--color-primary-soft); color: var(--color-primary-text); }
 
 .ui-alert-close {
   padding: 0 4px;
@@ -213,8 +213,8 @@ textarea.ui-input {
 
 .ui-table th {
   padding: 10px 12px;
-  border-bottom: 1px solid #e5e7eb;
-  color: #6b7280;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -225,7 +225,7 @@ textarea.ui-input {
 
 .ui-table td {
   padding: 12px;
-  border-bottom: 1px solid #f0f1f3;
+  border-bottom: 1px solid var(--color-divider);
   vertical-align: middle;
 }
 
@@ -236,7 +236,7 @@ textarea.ui-input {
 .ui-empty {
   margin: 0;
   padding: 8px 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
 }
 
 /* A list of editable items (guidelines) */
@@ -248,7 +248,7 @@ textarea.ui-input {
 
 .ui-list-item {
   padding: 16px 0;
-  border-top: 1px solid #f0f1f3;
+  border-top: 1px solid var(--color-divider);
 }
 
 .ui-list-item:first-child {
@@ -271,7 +271,7 @@ textarea.ui-input {
 
 .ui-list-item-text {
   margin: 4px 0 0;
-  color: #4b5563;
+  color: var(--color-text-secondary);
   white-space: pre-line;
 }
 
@@ -296,10 +296,10 @@ textarea.ui-input {
   margin: 0;
   padding: 4px;
   overflow-y: auto;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
   list-style: none;
 }
 
@@ -308,22 +308,22 @@ textarea.ui-input {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .ui-combobox-option[aria-selected='true'] {
-  background: #eff6ff;
+  background: var(--color-primary-soft);
 }
 
 .ui-combobox-option-meta {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.82rem;
 }
 
 .ui-combobox-empty {
   padding: 8px 10px;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.88rem;
 }
 
@@ -351,16 +351,16 @@ textarea.ui-input {
 
 .ui-chip {
   padding: 6px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 999px;
-  background: #fff;
-  color: #111827;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 0.88rem;
 }
 
 .ui-chip:hover {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 /* The chosen item, with a way to change it */
@@ -370,9 +370,9 @@ textarea.ui-input {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid #bfdbfe;
-  border-radius: 8px;
-  background: #eff6ff;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius);
+  background: var(--color-primary-soft);
 }
 
 .ui-selected > div {
@@ -397,8 +397,324 @@ textarea.ui-input {
   height: 48px;
   margin: 0 auto 12px;
   border-radius: 50%;
-  background: #dcfce7;
-  color: #166534;
+  background: var(--color-success-badge);
+  color: var(--color-success-text);
   font-size: 1.4rem;
   font-weight: 700;
+}
+
+/* Badges */
+.badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge--attention { background: var(--color-warning-soft); color: var(--color-warning-text); }
+.badge--good { background: var(--color-success-badge); color: var(--color-success-text); }
+.badge--danger { background: var(--color-danger-badge); color: var(--color-danger-text); }
+.badge--neutral { background: var(--color-neutral-badge); color: var(--color-label); }
+
+/* Loading placeholders */
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, #eef0f3 25%, #f6f7f9 50%, #eef0f3 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.2s infinite;
+}
+
+.skeleton-value { width: 56px; height: 2rem; margin: 2px 0; }
+.skeleton-line { width: 70%; height: 0.8rem; }
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
+.ui-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 0;
+}
+
+/* Toolbar above a table: search box and filters */
+.ui-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ui-search {
+  max-width: 320px;
+}
+
+/* Tabs that filter a list */
+.ui-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--color-neutral-badge);
+}
+
+.ui-tab {
+  padding: 6px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.ui-tab[aria-pressed='true'] {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
+}
+
+.ui-tab-count {
+  margin-left: 6px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Table cells */
+.ui-cell-muted {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.ui-cell-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.ui-table th.ui-th-actions {
+  text-align: right;
+}
+
+/* Dialog */
+.ui-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+}
+
+.ui-dialog::backdrop {
+  background: rgba(17, 24, 39, 0.45);
+}
+
+.ui-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.ui-dialog-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.ui-dialog-close {
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.ui-dialog-body {
+  padding: 20px;
+}
+
+/* Report bars */
+.ui-bar-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ui-bar {
+  flex: 1;
+  max-width: 280px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-badge);
+  overflow: hidden;
+}
+
+.ui-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+}
+
+.ui-bar-value {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Grid of cards (cells) */
+.ui-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.ui-card-grid .ui-card {
+  margin-bottom: 0;
+}
+
+.ui-ghost-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.ui-ghost-link:hover {
+  color: var(--color-text);
+}
+
+/* Text for screen readers only */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ui-page--wide {
+  max-width: 1200px;
+}
+
+/* A button that looks like a link, for less important actions */
+.ui-link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.ui-link-button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.ui-link-button--danger {
+  color: var(--color-danger-strong);
+}
+
+/* Cell cards */
+.cell-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cell-card[aria-busy='true'] {
+  opacity: 0.7;
+}
+
+.cell-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cell-card-header .ui-card-title {
+  margin: 0;
+}
+
+.cell-card p {
+  margin: 0;
+}
+
+.cell-meter {
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-badge);
+  overflow: hidden;
+}
+
+.cell-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+}
+
+.cell-meter-fill--full {
+  background: var(--color-danger);
+}
+
+.cell-occupants {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell-occupants li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.cell-occupants li:first-child {
+  border-top: none;
+}
+
+.cell-card-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.ui-text-danger {
+  color: var(--color-danger-strong);
+  font-size: 0.85rem;
+  font-weight: 500;
 }

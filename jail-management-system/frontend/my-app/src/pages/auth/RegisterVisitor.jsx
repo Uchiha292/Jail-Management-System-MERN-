@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { registerVisitor, googleSignIn } from '../../api/visitors';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
-import { useNavigate } from 'react-router-dom';
-import '../../styles/RegisterVisitor.css';
+import { Link, useNavigate } from 'react-router-dom';
 import { setAuth } from '../../lib/auth';
-import BackButton from '../../components/BackButton';
+import Alert from '../../components/Alert';
+import AuthLayout from '../../components/AuthLayout';
+import { Field } from '../../components/ui';
 
 // Google sign-in shows only when a client ID is configured (frontend .env).
 // It must be the same ID as GOOGLE_CLIENT_ID in backend/.env.
@@ -22,6 +23,7 @@ const RegisterVisitor = () => {
 
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -32,7 +34,7 @@ const RegisterVisitor = () => {
     e.preventDefault();
 
     if (!formData.name || !formData.email || !formData.contact || !formData.password || !formData.confirmPassword || !formData.cnic) {
-      setErrorMessage('Please fill in all fields.');
+      setErrorMessage('Please fill in every field.');
       return;
     }
 
@@ -41,6 +43,7 @@ const RegisterVisitor = () => {
       return;
     }
 
+    setSubmitting(true);
     try {
       const data = await registerVisitor(formData);
       setSuccessMessage(data.message);
@@ -58,8 +61,9 @@ const RegisterVisitor = () => {
 
       navigate('/home');
     } catch (error) {
-      setErrorMessage(error.response ? error.response.data.message : 'An error occurred.');
+      setErrorMessage(error.response?.data?.message || "Couldn't create your account. Please try again.");
       setSuccessMessage('');
+      setSubmitting(false);
     }
   };
 
@@ -84,86 +88,58 @@ const RegisterVisitor = () => {
     }
   };
 
+  const field = (name, label, props = {}, hint) => (
+    <Field id={`register-${name}`} label={label} hint={hint}>
+      <input
+        id={`register-${name}`}
+        name={name}
+        className="ui-input"
+        value={formData[name]}
+        onChange={handleChange}
+        required
+        {...props}
+      />
+    </Field>
+  );
+
   return (
-      <div className="register-page">
-        <div className="register-box">
-        <BackButton />
-          <h2 className="register-title">Register as Visitor</h2>
-          {errorMessage && <p className="error-message">{errorMessage}</p>}
-          {successMessage && <p className="success-message">{successMessage}</p>}
+    <AuthLayout
+      title="Create a visitor account"
+      subtitle="Register once, then request visits and follow their status online."
+      back={{ to: '/', label: 'Home' }}
+      footer={<>Already registered? <Link to="/login/visitor">Log in</Link></>}
+    >
+      <Alert tone="error">{errorMessage}</Alert>
+      <Alert tone="success">{successMessage}</Alert>
 
-          <form className="register-form" onSubmit={handleSubmit}>
-            <input
-              type="text"
-              name="name"
-              placeholder="Full Name"
-              value={formData.name}
-              onChange={handleChange}
-              className="form-input"
+      {GOOGLE_CLIENT_ID && (
+        <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+          <div className="auth-google">
+            <GoogleLogin
+              text="continue_with"
+              onSuccess={handleGoogleSuccess}
+              onError={() => {
+                setErrorMessage('Google sign-in failed. Please try again.');
+                setSuccessMessage('');
+              }}
             />
-            <input
-              type="email"
-              name="email"
-              placeholder="Email Address"
-              value={formData.email}
-              onChange={handleChange}
-              className="form-input"
-            />
-            <input
-              type="text"
-              name="contact"
-              placeholder="Contact Number"
-              value={formData.contact}
-              onChange={handleChange}
-              className="form-input"
-            />
-            <input
-              type="password"
-              name="password"
-              placeholder="Password"
-              value={formData.password}
-              onChange={handleChange}
-              className="form-input"
-            />
-            <input
-              type="password"
-              name="confirmPassword"
-              placeholder="Confirm Password"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              className="form-input"
-            />
-            <input
-              type="text"
-              name="cnic"
-              placeholder="CNIC (Without Dashes)"
-              value={formData.cnic}
-              onChange={handleChange}
-              className="form-input"
-            />
-            <button type="submit" className="register-btn">Register</button>
-          </form>
-
-          {GOOGLE_CLIENT_ID && (
-            <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-              <div className="google-register">
-                <p>Or continue with</p>
-                <GoogleLogin
-                  onSuccess={handleGoogleSuccess}
-                  onError={() => {
-                    setErrorMessage('Google sign-in failed. Please try again.');
-                    setSuccessMessage('');
-                  }}
-                />
-              </div>
-            </GoogleOAuthProvider>
-          )}
-
-          <div className="login-link">
-            <p>Already registered? <span className="login-btn" onClick={() => navigate('/login')}>Login here</span></p>
           </div>
-        </div>
-      </div>
+          <p className="auth-divider">or register with email</p>
+        </GoogleOAuthProvider>
+      )}
+
+      <form onSubmit={handleSubmit}>
+        {field('name', 'Full name', { autoComplete: 'name' })}
+        {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
+        {field('contact', 'Phone number', { type: 'tel', autoComplete: 'tel' })}
+        {field('cnic', 'CNIC', { placeholder: '35202-1234567-1' }, 'Your national ID card number. Staff check it when you arrive.')}
+        {field('password', 'Password', { type: 'password', autoComplete: 'new-password' })}
+        {field('confirmPassword', 'Confirm password', { type: 'password', autoComplete: 'new-password' })}
+        <button type="submit" className="ui-button ui-button--primary" disabled={submitting}>
+          {submitting ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
+    </AuthLayout>
   );
 };
 

@@ -1,52 +1,63 @@
 import { useEffect, useState } from 'react';
 import { getPrisonerDemographicsReport } from '../../api/reports';
-import '../../styles/PrisonerDemographicsReport.css';
+import Alert from '../../components/Alert';
+import { BarCell, LoadingRows, PageHeader } from '../../components/ui';
 
+// The groups the backend makes (wardenReportController), youngest first.
+// MongoDB's $group returns them in no fixed order.
+const AGE_ORDER = ['Under 25', '25-44', '45+'];
+const byAge = (a, b) => AGE_ORDER.indexOf(a._id) - AGE_ORDER.indexOf(b._id);
+
+// Number of prisoners in each age group.
 const PrisonerDemographicsReport = () => {
-  const [demographics, setDemographics] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const fetchDemographics = async () => {
-      try {
-        setDemographics(await getPrisonerDemographicsReport());
-        setLoading(false);
-      } catch {
-        setError('An error occurred while fetching prisoner demographics.');
-        setLoading(false);
-      }
-    };
-
-    fetchDemographics();
+    getPrisonerDemographicsReport()
+      .then((data) => setGroups([...data].sort(byAge)))
+      .catch(() => setError("Couldn't load the report. Refresh to try again."))
+      .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="loading-text">Loading prisoner demographics...</p>;
-  if (error) return <p className="error-text">{error}</p>;
+  const max = Math.max(0, ...groups.map((g) => g.count));
+  const total = groups.reduce((sum, g) => sum + g.count, 0);
 
   return (
-    <div className="prisoner-demographics-container">
-      <h2 className="demographics-title">Prisoner Demographics</h2>
-      {demographics.length === 0 ? (
-        <p className="no-data-text">No data found</p>
-      ) : (
-        <table className="demographics-table">
-          <thead>
-            <tr>
-              <th>Age Group</th>
-              <th>Count</th>
-            </tr>
-          </thead>
-          <tbody>
-            {demographics.map((item) => (
-              <tr key={item._id}>
-                <td>{item._id}</td>
-                <td>{item.count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+    <div className="ui-page">
+      <PageHeader
+        title="Prisoner demographics"
+        subtitle={loading || error ? 'Prisoners by age group.' : `${total} prisoners by age group.`}
+      />
+      <section className="ui-card">
+        {loading ? (
+          <LoadingRows />
+        ) : error ? (
+          <Alert tone="error">{error}</Alert>
+        ) : groups.length === 0 ? (
+          <p className="ui-empty">No prisoners on record.</p>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Age group</th>
+                  <th>Prisoners</th>
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((g) => (
+                  <tr key={g._id}>
+                    <td>{g._id}</td>
+                    <td style={{ width: '60%' }}><BarCell value={g.count} max={max} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

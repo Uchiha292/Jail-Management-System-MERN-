@@ -1,83 +1,96 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getPendingTransfers, approveTransfer, rejectTransfer } from '../../api/transfers';
-import '../../styles/PendingTransfers.css';
+import { approveTransfer, getPendingTransfers, rejectTransfer } from '../../api/transfers';
+import Alert from '../../components/Alert';
+import { LoadingRows, PageHeader } from '../../components/ui';
+import { formatDay, relativeDay } from '../../lib/dates';
 
 const PendingTransfers = () => {
   const [transfers, setTransfers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(null);
 
   useEffect(() => {
-    const fetchPendingTransfers = async () => {
-      try {
-        const data = await getPendingTransfers();
-        setTransfers(data.transfers || []);
-        setLoading(false);
-      } catch {
-        setError('An error occurred while fetching pending transfers');
-        setLoading(false);
-      }
-    };
-
-    fetchPendingTransfers();
+    getPendingTransfers()
+      .then((data) => setTransfers(data.transfers ?? []))
+      .catch(() => setLoadError("Couldn't load pending transfers. Refresh to try again."))
+      .finally(() => setLoading(false));
   }, []);
 
   // Approving or rejecting takes the transfer off this list. If another warden
   // decided it first, the server answers 409: it is no longer pending either.
-  const decide = async (transferId, send, verb) => {
-    if (!window.confirm(`Are you sure you want to ${verb} this transfer?`)) return;
+  const decide = async (transfer, send, verb) => {
+    const name = transfer.prisoner?.name ?? 'this prisoner';
+    if (!window.confirm(`${verb === 'approve' ? 'Approve' : 'Reject'} the transfer of ${name} to ${transfer.toFacility}?`)) return;
+    setError('');
+    setNotice('');
+    setBusy(transfer._id);
+    const remove = () => setTransfers((current) => current.filter((t) => t._id !== transfer._id));
     try {
-      await send(transferId);
-      setTransfers((current) => current.filter(transfer => transfer._id !== transferId));
+      await send(transfer._id);
+      remove();
+      setNotice(`${verb === 'approve' ? 'Approved' : 'Rejected'} the transfer of ${name}.`);
     } catch (err) {
       if (err.response?.status === 409) {
-        setTransfers((current) => current.filter(transfer => transfer._id !== transferId));
-        alert(err.response.data?.message);
-        return;
+        remove();
+        setNotice(err.response.data?.message);
+      } else {
+        setError(err.response?.data?.message || `Couldn't ${verb} the transfer.`);
       }
-      setError(`An error occurred while trying to ${verb} the transfer`);
+    } finally {
+      setBusy(null);
     }
   };
 
-  const handleApprove = (transferId) => decide(transferId, approveTransfer, 'approve');
-  const handleReject = (transferId) => decide(transferId, rejectTransfer, 'reject');
-
-  if (loading) return <p>Loading pending transfers...</p>;
-  if (error) return <p className="error-text">{error}</p>;
-
   return (
-    <div className="pending-transfers-container">
-      <h2>Pending Transfers</h2>
-      {transfers.length === 0 ? (
-        <p>No transfers are waiting for a decision. <Link to="/transfers/request">Request a transfer</Link></p>
-      ) : (
-        <table className="pending-transfers-table">
-          <thead>
-            <tr>
-              <th>Prisoner Name</th>
-              <th>From Facility</th>
-              <th>To Facility</th>
-              <th>Transfer Date</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {transfers.map((transfer) => (
-              <tr key={transfer._id}>
-                <td>{transfer.prisoner?.name ?? 'Deleted prisoner'}</td>
-                <td>{transfer.fromFacility}</td>
-                <td>{transfer.toFacility}</td>
-                <td>{new Date(transfer.transferDate).toLocaleDateString()}</td>
-                <td>
-                  <button onClick={() => handleApprove(transfer._id)} className="approve-button">Approve</button>
-                  <button onClick={() => handleReject(transfer._id)} className="reject-button">Reject</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+    <div className="ui-page">
+      <PageHeader title="Pending transfers" subtitle="Transfers requested by staff, waiting for a warden's decision.">
+        <Link to="/transfers/request" className="ui-button">Request a transfer</Link>
+      </PageHeader>
+
+      <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
+      <Alert tone="success" onDismiss={() => setNotice('')}>{notice}</Alert>
+
+      <section className="ui-card">
+        {loading ? (
+          <LoadingRows />
+        ) : loadError ? (
+          <Alert tone="error">{loadError}</Alert>
+        ) : transfers.length === 0 ? (
+          <p className="ui-empty">No transfers are waiting for a decision.</p>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Prisoner</th>
+                  <th>From → To</th>
+                  <th>Transfer date</th>
+                  <th className="ui-th-actions"><span className="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {transfers.map((t) => (
+                  <tr key={t._id}>
+                    <td><strong>{t.prisoner?.name ?? 'Deleted prisoner'}</strong>{t.prisoner?.crime && <div className="ui-cell-muted">{t.prisoner.crime}</div>}</td>
+                    <td>{t.fromFacility} → {t.toFacility}</td>
+                    <td>{formatDay(t.transferDate)}<div className="ui-cell-muted">{relativeDay(t.transferDate)}</div></td>
+                    <td>
+                      <div className="ui-cell-actions">
+                        <button type="button" className="ui-button ui-button--small ui-button--primary" disabled={busy === t._id} onClick={() => decide(t, approveTransfer, 'approve')}>Approve</button>
+                        <button type="button" className="ui-button ui-button--small ui-button--danger" disabled={busy === t._id} onClick={() => decide(t, rejectTransfer, 'reject')}>Reject</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 };
