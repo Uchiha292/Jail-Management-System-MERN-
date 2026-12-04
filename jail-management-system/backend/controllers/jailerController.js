@@ -1,50 +1,6 @@
 const bcrypt = require('bcryptjs');
-const { signToken, ROLES } = require('../middleware/authMiddleware');
 const Jailer = require("../models/Jailer");
 
-
-// Login Jailer
-const LoginJailer = async (req, res) => {
-  const { email, password } = req.body;
-
-  // Validate required fields
-  if (!email || !password) {
-    return res.status(400).json({ message: "Email and password are required" });
-  }
-
-  try {
-    // Check if jailer exists
-    const jailer = await Jailer.findOne({ email });
-    if (!jailer) {
-      return res.status(404).json({ message: "jailer not found" });
-    }
-
-    // Comparing passwords
-    const isPasswordMatch = await bcrypt.compare(password, jailer.password);
-    if (!isPasswordMatch) {
-      return res.status(401).json({ message: "Invalid credentials" });
-    }
-
-    // Deactivated jailers keep their account but cannot sign in
-    if (!jailer.isActive) {
-      return res.status(403).json({ message: "This jailer account is deactivated" });
-    }
-
-    const token = signToken(jailer, ROLES.JAILER);
-
-    res.status(200).json({
-      message: "Login successful",
-      token,
-      jailer: {
-        id: jailer._id,
-        name: jailer.name,
-        email: jailer.email,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
-  }
-};
 
 const addJailer = async (req, res) => {
   const { name, email, password } = req.body;
@@ -162,7 +118,6 @@ const getAllJailers = async (req, res) => {
 };
 
 module.exports = {
-  LoginJailer,
   addJailer,
   updateJailer,
   deactivateJailer,

@@ -20,6 +20,11 @@ const wardenSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  // Password reset (controllers/authController.js): the SHA-256 hash of the
+  // emailed token, and when it stops working. Never returned by queries
+  // unless asked for with .select("+passwordResetHash").
+  passwordResetHash: { type: String, select: false },
+  passwordResetExpires: { type: Date, select: false },
   // Set only on the warden created by first-time setup (no login, no wardens
   // yet). Unique, so if two setup requests race, the database accepts one.
   setupSlot: {
@@ -34,6 +39,8 @@ const wardenSchema = new mongoose.Schema({
 wardenSchema.set("toJSON", {
   transform: (doc, ret) => {
     delete ret.password;
+    delete ret.passwordResetHash;
+    delete ret.passwordResetExpires;
     delete ret.setupSlot;
     return ret;
   },

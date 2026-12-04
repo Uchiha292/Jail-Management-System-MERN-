@@ -1,10 +1,11 @@
 // App.jsx: every route in the app, grouped by who may open it
-import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import RoleSelectionRegister from './pages/auth/RoleSelectionRegister';
-import RoleSelectionLogin from './pages/auth/RoleSelectionLogin';
 import RegisterVisitor from './pages/auth/RegisterVisitor';
 import RegisterWarden from './pages/auth/RegisterWarden';
-import Login from './pages/auth/Login'; // The unified login component
+import Login from './pages/auth/Login';
+import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword from './pages/auth/ResetPassword';
 import LandingPage from './pages/public/LandingPage';
 import VisitorHomePage from './pages/visitor/VisitorHomePage';
 import VisitationRequest from './pages/visitor/VisitationRequest';
@@ -37,6 +38,13 @@ const OldPrisonerHistoryRedirect = () => {
     return <Navigate to={to} replace />;
 };
 
+// The old per-role login pages (/login/visitor etc.): one login page now.
+// Keeps ?reason=deactivated.
+const OldLoginRedirect = () => {
+    const { search } = useLocation();
+    return <Navigate to={`/login${search}`} replace />;
+};
+
 function App() {
     return (
         <Router>
@@ -45,18 +53,14 @@ function App() {
 
                 {/* General Registration and Login Routes */}
                 <Route path="/register" element={<RoleSelectionRegister />} />
-                <Route path="/login" element={<RoleSelectionLogin />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
 
                 {/* Specific Registration Routes */}
                 <Route path="/register/visitor" element={<RegisterVisitor />} />
 
-                {/* Specific Login Routes (THESE are the ones that pass userType via useParams) */}
-                {/* THESE routes must render the unified Login component */}
-                {
-                <Route path="/login/:userType" element={<Login />} />
-                /* <Route path="/login/visitor" element={<Login />} />
-                <Route path="/login/warden" element={<Login />} />
-                <Route path="/login/jailer" element={<Login />} /> */}
+                <Route path="/login/:userType" element={<OldLoginRedirect />} />
 
                 {/* Every logged-in page sits in the app frame (sidebar + page) */}
                 <Route element={<AppLayout />}>

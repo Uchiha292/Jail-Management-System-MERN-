@@ -19,9 +19,9 @@ const LandingPage = () => (
       </p>
       <div className="landing-actions">
         <Link to="/register/visitor" className="ui-button ui-button--primary landing-cta">Create a visitor account</Link>
-        <Link to="/login/visitor" className="ui-button landing-cta">I already have an account</Link>
+        <Link to="/login" className="ui-button landing-cta">Log in</Link>
       </div>
-      <p className="landing-staff">Staff? <Link to="/login">Log in as a jailer or warden</Link></p>
+      <p className="landing-staff">Jailers and wardens log in with the same button.</p>
     </section>
 
     <section className="landing-steps" aria-label="How it works">

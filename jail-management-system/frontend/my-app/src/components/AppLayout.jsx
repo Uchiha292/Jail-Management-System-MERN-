@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { clearAuth, getAuth } from '../lib/auth';
+import { clearAuth, getAuth, HOME_BY_ROLE } from '../lib/auth';
 import { NAVIGATION, ROLE_LABEL } from './navigation';
 import logo from '../assets/logo.jpeg';
 import '../styles/AppLayout.css';
-
-const HOME_BY_ROLE = {
-  visitor: '/home',
-  jailer: '/jailer/home',
-  warden: '/warden/home',
-};
 
 // The frame around every logged-in page: a sidebar with the role's menu and
 // the user's name and logout, and the page itself on the right. On narrow

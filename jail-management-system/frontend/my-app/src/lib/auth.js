@@ -11,10 +11,14 @@ const USER_KEY = 'authUser';
 // tokens from older builds don't linger.
 const LEGACY_KEYS = ['token', 'wardenToken', 'jailerToken', 'visitorData', 'wardenData', 'jailerData'];
 
-export const LOGIN_PATH_BY_ROLE = {
-  visitor: '/login/visitor',
-  jailer: '/login/jailer',
-  warden: '/login/warden',
+// Everyone logs in at one page; the server works out the role.
+export const LOGIN_PATH = '/login';
+
+// Where each role lands after logging in.
+export const HOME_BY_ROLE = {
+  visitor: '/home',
+  jailer: '/jailer/home',
+  warden: '/warden/home',
 };
 
 export function getAuth() {
@@ -57,10 +61,9 @@ axios.interceptors.response.use(
   (error) => {
     const isLoginRequest = /\/login$/.test(error.config?.url ?? '');
     if (error.response?.status === 401 && !isLoginRequest) {
-      const { role } = getAuth();
       clearAuth();
       const reason = error.response.data?.code === 'ACCOUNT_DEACTIVATED' ? '?reason=deactivated' : '';
-      window.location.assign((LOGIN_PATH_BY_ROLE[role] ?? '/login') + reason);
+      window.location.assign(LOGIN_PATH + reason);
     }
     return Promise.reject(error);
   }

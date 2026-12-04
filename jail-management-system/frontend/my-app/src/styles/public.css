@@ -262,3 +262,25 @@
     width: 100%;
   }
 }
+
+.auth-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.auth-small-link {
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.auth-small-link:hover {
+  text-decoration: underline;
+}
+
+button.role-option {
+  width: 100%;
+  background: var(--color-surface);
+  font: inherit;
+  text-align: left;
+}

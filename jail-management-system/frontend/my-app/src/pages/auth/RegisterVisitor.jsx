@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { registerVisitor, googleSignIn } from '../../api/visitors';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { setAuth } from '../../lib/auth';
 import Alert from '../../components/Alert';
 import AuthLayout from '../../components/AuthLayout';
@@ -12,9 +12,12 @@ import { Field } from '../../components/ui';
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 const RegisterVisitor = () => {
+  // Sent here by "Continue with Google" on the login page for an email with no
+  // account yet: start with Google's name and email filled in.
+  const google = useLocation().state?.google;
   const [formData, setFormData] = useState({
-    name: '',
-    email: '',
+    name: google?.name ?? '',
+    email: google?.email ?? '',
     contact: '',
     password: '',
     confirmPassword: '',
@@ -22,7 +25,9 @@ const RegisterVisitor = () => {
   });
 
   const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState(
+    google ? 'Google account recognised. Fill in the rest of the form to finish registering.' : ''
+  );
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
 
@@ -107,7 +112,7 @@ const RegisterVisitor = () => {
       title="Create a visitor account"
       subtitle="Register once, then request visits and follow their status online."
       back={{ to: '/', label: 'Home' }}
-      footer={<>Already registered? <Link to="/login/visitor">Log in</Link></>}
+      footer={<>Already registered? <Link to="/login">Log in</Link></>}
     >
       <Alert tone="error">{errorMessage}</Alert>
       <Alert tone="success">{successMessage}</Alert>

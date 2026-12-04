@@ -68,45 +68,6 @@ const registerVisitor = async (req, res) => {
   }
 };
 
-const loginVisitor = async (req, res) => {
-  const { email, password } = req.body;  // Accept email instead of cnic
-
-  // Validate required fields
-  if (!email || !password) {
-    return res.status(400).json({ message: "Email and password are required" });
-  }
-
-  try {
-    // Check if visitor exists using email instead of CNIC
-    const visitor = await Visitor.findOne({ email });  // Search by email
-    if (!visitor) {
-      return res.status(404).json({ message: "Visitor not found" });
-    }
-
-    // Compare passwords
-    const isPasswordMatch = await bcrypt.compare(password, visitor.password);
-    if (!isPasswordMatch) {
-      return res.status(401).json({ message: "Invalid credentials" });
-    }
-
-    // Generate JWT token
-    const token = signToken(visitor, ROLES.VISITOR);
-
-    res.status(200).json({
-      message: "Login successful",
-      token,
-      visitor: {
-        id: visitor._id,
-        name: visitor.name,
-        email: visitor.email,  // Include email in response
-        contact: visitor.contact,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
-  }
-};
-
 
 // Checks a Google ID token (the `credential` the Google sign-in button gives the
 // frontend) with Google and returns its verified email and name, or null.
@@ -216,7 +177,6 @@ const getVisitorById = async (req, res) => {
 
 module.exports = {
   registerVisitor,
-  loginVisitor,
   googleLoginVisitor,
   getAllVisitors,
   getMyProfile,

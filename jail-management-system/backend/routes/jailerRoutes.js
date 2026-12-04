@@ -1,6 +1,5 @@
 const express = require("express");
 const {
-  LoginJailer,
   addJailer,
   updateJailer,
   deactivateJailer,
@@ -8,10 +7,11 @@ const {
   getAllJailers,
 } = require("../controllers/jailerController"); // Import the controller
 const { requireRole, ROLES } = require("../middleware/authMiddleware");
+const { loginAs } = require("../controllers/authController");
 
 const router = express.Router();
 
-router.post('/login', LoginJailer);
+router.post('/login', loginAs(ROLES.JAILER)); // older clients; the app uses /api/auth/login
 // Managing jailers is a warden job
 const wardenOnly = requireRole(ROLES.WARDEN);
 router.post("/add", wardenOnly, addJailer);
