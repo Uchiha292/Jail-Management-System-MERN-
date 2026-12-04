@@ -20,14 +20,14 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
 ## Features
 
 - **Role-Based Access Control:**
-  - **Visitor:** Register, request visits, view visitation history, access guidelines.
+  - **Visitor:** Register, request visits (finding the prisoner by exact full name or prisoner ID; visitors cannot browse the prisoner list), view visitation history, access guidelines.
   - **Jailer (Admin):** Manage inmates, handle visitation requests, report incidents, manage cells.
   - **Warden (Super Admin):** Manage users (Jailers), oversee transfers, manage policies, generate reports, audit logs.
 - **Centralized Database:** Secure storage and management of inmate, visitor, and staff information.
 - **Visitation Management:** Streamlined process for visitors to request visits and for staff to approve/deny them.
 - **Incident Reporting:** Tools for Jailers to document and track incidents.
 - **Cell Management:** Assign and reassign inmates to cells.
-- **Transfer Management:** Oversee, approve or reject inmate transfers (Warden).
+- **Transfer Management:** Jailers and wardens request transfers; wardens approve or reject them and look up any prisoner's transfer history.
 - **Reporting:** Generate various reports for analytics and planning (Warden).
 
 ## Tech Stack

@@ -14,3 +14,6 @@ export const approveTransfer = (transferId) =>
 
 export const rejectTransfer = (transferId) =>
   axios.put(`/api/transfer/unapproved-transfers/reject/${transferId}`).then(body);
+
+// Staff request a transfer; it waits as Pending until a warden decides it.
+export const requestTransfer = (transfer) => axios.post('/api/transfer', transfer).then(body);

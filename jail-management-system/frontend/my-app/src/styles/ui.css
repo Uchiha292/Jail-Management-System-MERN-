@@ -1,0 +1,404 @@
+/* Shared page, form, table and button styles. Classes start with "ui-" so
+   they never clash with the older per-page stylesheets, which pages move off
+   one at a time. Loaded once, in main.jsx. */
+
+.ui-page {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.ui-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.ui-page-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.ui-page-subtitle {
+  margin: 6px 0 0;
+  color: #6b7280;
+}
+
+.ui-card {
+  margin-bottom: 20px;
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.ui-card-title {
+  margin: 0 0 16px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.ui-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ui-card-header .ui-card-title {
+  margin: 0;
+}
+
+/* Forms */
+.ui-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ui-form-grid .ui-field--wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .ui-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.ui-form-grid .ui-field {
+  margin-bottom: 0;
+}
+
+.ui-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.ui-hint {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.8rem;
+}
+
+.ui-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-size: 0.95rem;
+}
+
+.ui-input:focus {
+  border-color: #2563eb;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.ui-input[readonly] {
+  background: #f9fafb;
+  color: #4b5563;
+}
+
+textarea.ui-input {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.ui-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+/* Buttons */
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ui-button:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.ui-button--primary {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+}
+
+.ui-button--primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.ui-button--danger {
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.ui-button--danger:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.ui-button--small {
+  padding: 5px 10px;
+  font-size: 0.82rem;
+}
+
+/* Messages */
+.ui-alert {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid;
+  border-radius: 8px;
+  font-size: 0.92rem;
+}
+
+.ui-alert--error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+.ui-alert--success { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+.ui-alert--info { border-color: #bfdbfe; background: #eff6ff; color: #1e40af; }
+
+.ui-alert-close {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* Tables */
+.ui-table-wrap {
+  overflow-x: auto;
+}
+
+.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.ui-table th {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5e7eb;
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ui-table td {
+  padding: 12px;
+  border-bottom: 1px solid #f0f1f3;
+  vertical-align: middle;
+}
+
+.ui-table tr:last-child td {
+  border-bottom: none;
+}
+
+.ui-empty {
+  margin: 0;
+  padding: 8px 0;
+  color: #6b7280;
+}
+
+/* A list of editable items (guidelines) */
+.ui-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-list-item {
+  padding: 16px 0;
+  border-top: 1px solid #f0f1f3;
+}
+
+.ui-list-item:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.ui-list-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ui-list-item-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ui-list-item-text {
+  margin: 4px 0 0;
+  color: #4b5563;
+  white-space: pre-line;
+}
+
+.ui-inline-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+/* Prisoner picker (combobox) */
+.ui-combobox {
+  position: relative;
+}
+
+.ui-combobox-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 10;
+  max-height: 280px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12);
+  list-style: none;
+}
+
+.ui-combobox-option {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ui-combobox-option[aria-selected='true'] {
+  background: #eff6ff;
+}
+
+.ui-combobox-option-meta {
+  color: #6b7280;
+  font-size: 0.82rem;
+}
+
+.ui-combobox-empty {
+  padding: 8px 10px;
+  color: #6b7280;
+  font-size: 0.88rem;
+}
+
+.ui-page--narrow {
+  max-width: 640px;
+}
+
+/* Input with a button beside it */
+.ui-inline-form {
+  display: flex;
+  gap: 8px;
+}
+
+.ui-inline-form .ui-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Quick picks */
+.ui-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui-chip {
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #fff;
+  color: #111827;
+  font-size: 0.88rem;
+}
+
+.ui-chip:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+/* The chosen item, with a way to change it */
+.ui-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+}
+
+.ui-selected > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-selected-name {
+  font-weight: 600;
+}
+
+/* Confirmation after a form is sent */
+.ui-done {
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.ui-done-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 1.4rem;
+  font-weight: 700;
+}

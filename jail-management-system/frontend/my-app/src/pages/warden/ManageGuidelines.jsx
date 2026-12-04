@@ -1,101 +1,192 @@
-import { useState } from 'react';
-import { addGuideline, updateGuideline } from '../../api/guidelines';
-import '../../styles/ManageGuidelines.css';
+import { useEffect, useState } from 'react';
+import { addGuideline, deleteGuideline, getGuidelines, updateGuideline } from '../../api/guidelines';
+import Alert from '../../components/Alert';
 
+// Fields for a guideline, used both to add one and to edit one in place.
+const GuidelineFields = ({ idPrefix, value, onChange }) => (
+  <>
+    <div className="ui-field">
+      <label className="ui-label" htmlFor={`${idPrefix}-title`}>Title</label>
+      <input
+        id={`${idPrefix}-title`}
+        className="ui-input"
+        value={value.title}
+        onChange={(e) => onChange({ ...value, title: e.target.value })}
+        placeholder="e.g. Bring your original CNIC"
+        required
+      />
+    </div>
+    <div className="ui-field">
+      <label className="ui-label" htmlFor={`${idPrefix}-description`}>Description</label>
+      <textarea
+        id={`${idPrefix}-description`}
+        className="ui-input"
+        value={value.description}
+        onChange={(e) => onChange({ ...value, description: e.target.value })}
+        placeholder="What visitors need to know"
+        required
+      />
+    </div>
+  </>
+);
+
+const EMPTY = { title: '', description: '' };
+
+// Wardens see every guideline visitors see, and add, edit or delete them here.
 const ManageGuidelines = () => {
-  // States for Add Guideline form
-  const [addTitle, setAddTitle] = useState('');
-  const [addDescription, setAddDescription] = useState('');
-  const [message, setMessage] = useState('');
+  const [guidelines, setGuidelines] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
-  // States for Update Guideline form
-  const [guidelineId, setGuidelineId] = useState('');
-  const [updateTitle, setUpdateTitle] = useState('');
-  const [updateDescription, setUpdateDescription] = useState('');
+  const [draft, setDraft] = useState(EMPTY);
+  const [adding, setAdding] = useState(false);
 
-  const handleAddGuideline = async (e) => {
+  // The guideline being edited: { id, title, description }, or null.
+  const [editing, setEditing] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  useEffect(() => {
+    getGuidelines()
+      .then(setGuidelines)
+      .catch(() => setLoadError("Couldn't load the guidelines. Refresh to try again."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const clearMessages = () => {
+    setError('');
+    setSuccess('');
+  };
+
+  const handleAdd = async (e) => {
     e.preventDefault();
+    clearMessages();
+    setAdding(true);
     try {
-      const data = await addGuideline({
-        title: addTitle,
-        description: addDescription,
-      });
-      setMessage(data.message);
-      setAddTitle('');
-      setAddDescription('');
+      const { guideline } = await addGuideline(draft);
+      setGuidelines((current) => [...current, guideline]);
+      setDraft(EMPTY);
+      setSuccess(`Added “${guideline.title}”. Visitors can see it now.`);
     } catch (err) {
-      setError('Error adding guideline: ' + (err.response?.data?.message || err.message));
+      setError(err.response?.data?.message || "Couldn't add the guideline.");
+    } finally {
+      setAdding(false);
     }
   };
 
-  const handleUpdateGuideline = async (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    clearMessages();
+    setBusyId(editing.id);
     try {
-      const data = await updateGuideline(guidelineId, {
-        title: updateTitle,
-        description: updateDescription,
-      });
-      setMessage(data.message);
-      setGuidelineId('');
-      setUpdateTitle('');
-      setUpdateDescription('');
+      const { guideline } = await updateGuideline(editing.id, { title: editing.title, description: editing.description });
+      setGuidelines((current) => current.map((g) => (g._id === guideline._id ? guideline : g)));
+      setEditing(null);
+      setSuccess('Guideline updated.');
     } catch (err) {
-      setError('Error updating guideline: ' + (err.response?.data?.message || err.message));
+      setError(err.response?.data?.message || "Couldn't save the guideline.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (guideline) => {
+    if (!window.confirm(`Delete “${guideline.title}”? Visitors will no longer see it.`)) return;
+    clearMessages();
+    setBusyId(guideline._id);
+    try {
+      await deleteGuideline(guideline._id);
+      setGuidelines((current) => current.filter((g) => g._id !== guideline._id));
+      setSuccess(`Deleted “${guideline.title}”.`);
+    } catch (err) {
+      setError(err.response?.data?.message || "Couldn't delete the guideline.");
+    } finally {
+      setBusyId(null);
     }
   };
 
   return (
-    <div className="manage-guidelines-container">
-      <h2>Manage Guidelines</h2>
+    <div className="ui-page">
+      <header className="ui-page-header">
+        <div>
+          <h1 className="ui-page-title">Visitor guidelines</h1>
+          <p className="ui-page-subtitle">The rules visitors see before they request a visit.</p>
+        </div>
+      </header>
 
-      {/* Add Guideline Form */}
-      <form onSubmit={handleAddGuideline} className="guideline-form">
-        <h3>Add Guideline</h3>
-        <input
-          type="text"
-          placeholder="Title"
-          value={addTitle}
-          onChange={(e) => setAddTitle(e.target.value)}
-          required
-        />
-        <textarea
-          placeholder="Description"
-          value={addDescription}
-          onChange={(e) => setAddDescription(e.target.value)}
-          required
-        />
-        <button type="submit">Add Guideline</button>
+      <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
+      <Alert tone="success" onDismiss={() => setSuccess('')}>{success}</Alert>
+
+      <form className="ui-card" onSubmit={handleAdd}>
+        <h2 className="ui-card-title">Add a guideline</h2>
+        <GuidelineFields idPrefix="new-guideline" value={draft} onChange={setDraft} />
+        <div className="ui-actions" style={{ marginTop: 0 }}>
+          <button type="submit" className="ui-button ui-button--primary" disabled={adding}>
+            {adding ? 'Adding…' : 'Add guideline'}
+          </button>
+        </div>
       </form>
 
-      {/* Update Guideline Form */}
-      <form onSubmit={handleUpdateGuideline} className="guideline-form">
-        <h3>Update Guideline by ID</h3>
-        <input
-          type="text"
-          placeholder="Guideline ID"
-          value={guidelineId}
-          onChange={(e) => setGuidelineId(e.target.value)}
-          required
-        />
-        <input
-          type="text"
-          placeholder="New Title"
-          value={updateTitle}
-          onChange={(e) => setUpdateTitle(e.target.value)}
-          required
-        />
-        <textarea
-          placeholder="New Description"
-          value={updateDescription}
-          onChange={(e) => setUpdateDescription(e.target.value)}
-          required
-        />
-        <button type="submit">Update Guideline</button>
-      </form>
-
-      {message && <p className="success-message">{message}</p>}
-      {error && <p className="error-message">{error}</p>}
+      <section className="ui-card">
+        <h2 className="ui-card-title">Published ({guidelines.length})</h2>
+        {loading ? (
+          <p className="ui-empty">Loading…</p>
+        ) : loadError ? (
+          <Alert tone="error">{loadError}</Alert>
+        ) : guidelines.length === 0 ? (
+          <p className="ui-empty">No guidelines yet. Visitors see an empty page until you add one.</p>
+        ) : (
+          <ul className="ui-list">
+            {guidelines.map((g) =>
+              editing?.id === g._id ? (
+                <li key={g._id} className="ui-list-item">
+                  <form onSubmit={handleSave}>
+                    <GuidelineFields idPrefix={`edit-${g._id}`} value={editing} onChange={(v) => setEditing({ ...v, id: g._id })} />
+                    <div className="ui-inline-actions">
+                      <button type="submit" className="ui-button ui-button--primary ui-button--small" disabled={busyId === g._id}>
+                        {busyId === g._id ? 'Saving…' : 'Save'}
+                      </button>
+                      <button type="button" className="ui-button ui-button--small" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                </li>
+              ) : (
+                <li key={g._id} className="ui-list-item">
+                  <div className="ui-list-item-head">
+                    <div>
+                      <h3 className="ui-list-item-title">{g.title}</h3>
+                      <p className="ui-list-item-text">{g.description}</p>
+                    </div>
+                    <div className="ui-inline-actions">
+                      <button
+                        type="button"
+                        className="ui-button ui-button--small"
+                        onClick={() => {
+                          clearMessages();
+                          setEditing({ id: g._id, title: g.title, description: g.description });
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="ui-button ui-button--danger ui-button--small"
+                        onClick={() => handleDelete(g)}
+                        disabled={busyId === g._id}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              )
+            )}
+          </ul>
+        )}
+      </section>
     </div>
   );
 };
