@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { getPendingTransfers, approveTransfer, rejectTransfer } from '../../api/transfers';
 import '../../styles/PendingTransfers.css';
 
@@ -49,7 +50,7 @@ const PendingTransfers = () => {
     <div className="pending-transfers-container">
       <h2>Pending Transfers</h2>
       {transfers.length === 0 ? (
-        <p>No pending transfers found</p>
+        <p>No transfers are waiting for a decision. <Link to="/transfers/request">Request a transfer</Link></p>
       ) : (
         <table className="pending-transfers-table">
           <thead>

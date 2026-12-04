@@ -1,5 +1,5 @@
 // App.jsx: every route in the app, grouped by who may open it
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import RoleSelectionRegister from './pages/auth/RoleSelectionRegister';
 import RoleSelectionLogin from './pages/auth/RoleSelectionLogin';
 import RegisterVisitor from './pages/auth/RegisterVisitor';
@@ -25,8 +25,17 @@ import IncidentFreqReport from './pages/warden/IncidentFreqReport';
 import PrisonerDemographicsReport from './pages/warden/PrisonerDemographicsReport';
 import ManageGuidelines from './pages/warden/ManageGuidelines';
 import ManageJailers from './pages/warden/ManageJailers';
+import RequestTransfer from './pages/staff/RequestTransfer';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/AppLayout';
+
+// Old prisoner-lookup addresses (…/history/<id>, and …/history/prisoner for
+// the empty search) now live under …/prisoner.
+const OldPrisonerHistoryRedirect = () => {
+    const { id } = useParams();
+    const to = id === 'prisoner' ? '/warden/manage-transfers/prisoner' : `/warden/manage-transfers/prisoner/${id}`;
+    return <Navigate to={to} replace />;
+};
 
 function App() {
     return (
@@ -70,7 +79,9 @@ function App() {
                         {/* The old menu pages: the sidebar now links straight to their entries */}
                         <Route path="/warden/manage-transfers" element={<Navigate to="/warden/manage-transfers/pending" replace />} />
                         <Route path="/warden/manage-transfers/history" element={<AllTransfers />} />
-                        <Route path="/warden/manage-transfers/history/:id" element={<PrisonerTransfers />} />
+                        <Route path="/warden/manage-transfers/history/:id" element={<OldPrisonerHistoryRedirect />} />
+                        <Route path="/warden/manage-transfers/prisoner" element={<PrisonerTransfers />} />
+                        <Route path="/warden/manage-transfers/prisoner/:id" element={<PrisonerTransfers />} />
                         <Route path="/warden/manage-transfers/pending" element={<PendingTransfers />} />
                         <Route path="/warden/reports" element={<Navigate to="/warden/report/incident-frequency" replace />} />
                         <Route path="/warden/report/incident-frequency" element={<IncidentFreqReport />} />
@@ -86,6 +97,7 @@ function App() {
                         <Route path="/visitation-handle" element={<VisitationHandle />} />
                         <Route path="/incident-reports" element={<IncidentReports />} />
                         <Route path="/cell-manager" element={<CellManager />} />
+                        <Route path="/transfers/request" element={<RequestTransfer />} />
                     </Route>
                 </Route>
             </Routes>

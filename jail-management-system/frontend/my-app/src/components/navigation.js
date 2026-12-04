@@ -21,7 +21,11 @@ export const NAVIGATION = {
   ],
   jailer: [
     {
-      items: [{ to: '/jailer/home', label: 'Home', end: true }, ...JAILER_TOOLS],
+      items: [
+        { to: '/jailer/home', label: 'Home', end: true },
+        ...JAILER_TOOLS,
+        { to: '/transfers/request', label: 'Request a transfer' },
+      ],
     },
   ],
   warden: [
@@ -32,8 +36,9 @@ export const NAVIGATION = {
       title: 'Transfers',
       items: [
         { to: '/warden/manage-transfers/pending', label: 'Pending' },
-        { to: '/warden/manage-transfers/history', label: 'History', end: true },
-        { to: '/warden/manage-transfers/history/prisoner', label: 'Prisoner lookup' },
+        { to: '/transfers/request', label: 'Request a transfer' },
+        { to: '/warden/manage-transfers/history', label: 'History' },
+        { to: '/warden/manage-transfers/prisoner', label: 'Prisoner lookup' },
       ],
     },
     {

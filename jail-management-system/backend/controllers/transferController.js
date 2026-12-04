@@ -13,6 +13,17 @@ const createTransfer = async (req, res) => {
   if (!isValidObjectId(prisonerId)) {
     return res.status(400).json({ message: "Invalid prisoner ID format." });
   }
+  const from = typeof fromFacility === "string" ? fromFacility.trim() : "";
+  const to = typeof toFacility === "string" ? toFacility.trim() : "";
+  if (!from || !to) {
+    return res.status(400).json({ message: "Enter both the current and the destination facility." });
+  }
+  if (from.toLowerCase() === to.toLowerCase()) {
+    return res.status(400).json({ message: "The destination must be a different facility." });
+  }
+  if (!transferDate || Number.isNaN(Date.parse(transferDate))) {
+    return res.status(400).json({ message: "Enter a valid transfer date." });
+  }
 
   try {
     const prisoner = await Prisoner.findById(prisonerId);
@@ -28,12 +39,13 @@ const createTransfer = async (req, res) => {
 
     const transfer = new Transfer({
       prisoner: prisoner._id,
-      fromFacility,
-      toFacility,
+      fromFacility: from,
+      toFacility: to,
       transferDate,
     });
 
     await transfer.save();
+    await transfer.populate("prisoner", "name age crime"); // shown in the pending list
     res.status(201).json({ message: "Transfer request created", transfer });
   } catch (error) {
     if (error.code === 11000) {

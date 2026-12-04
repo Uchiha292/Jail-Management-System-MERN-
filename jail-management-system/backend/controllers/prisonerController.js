@@ -68,6 +68,29 @@ const getAllPrisoners = async (req, res) => {
   }
 };
 
+// Find a prisoner to visit. Visitors must not be able to browse the prisoner
+// list, so this answers only an exact match: the full name (any letter case,
+// extra spaces ignored) or the prisoner ID. It returns just the ID and name,
+// up to 10 prisoners, since two prisoners can share a name.
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const lookupPrisoners = async (req, res) => {
+  const query = String(req.query.q ?? "").trim().replace(/\s+/g, " ");
+
+  if (query.length < 2) {
+    return res.status(400).json({ message: "Enter the prisoner's full name or ID." });
+  }
+
+  try {
+    const byName = { name: { $regex: `^\\s*${escapeRegExp(query).replace(/ /g, "\\s+")}\\s*$`, $options: "i" } };
+    const filter = isValidObjectId(query) ? { $or: [byName, { _id: query }] } : byName;
+    const prisoners = await Prisoner.find(filter).select("_id name").limit(10);
+    res.status(200).json(prisoners);
+  } catch (error) {
+    res.status(500).json({ message: "An error occurred while looking up the prisoner." });
+  }
+};
+
 const getPrisonerById = async (req, res) => {
   const { id } = req.params;
 
@@ -168,6 +191,7 @@ const deletePrisoner = async (req, res) => {
 module.exports = {
   addPrisoner,
   getAllPrisoners,
+  lookupPrisoners,
   getPrisonerById,
   updatePrisoner,
   deletePrisoner,
