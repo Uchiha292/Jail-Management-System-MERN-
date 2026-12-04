@@ -1,179 +1,187 @@
-// pages/IncidentReports.jsx
-import { useState, useEffect } from 'react';
-import { getIncidents, addIncident, updateIncident, deleteIncident } from '../../api/incidents';
-import ActionError from '../../components/ActionError';
-import '../../styles/IncidentReports.css';
+import { useEffect, useState } from 'react';
+import { addIncident, deleteIncident, getIncidents, updateIncident } from '../../api/incidents';
+import { getPrisoners } from '../../api/prisoners';
+import Alert from '../../components/Alert';
+import PrisonerPicker from '../../components/PrisonerPicker';
+import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { formatEventDay } from '../../lib/dates';
+
+const EMPTY = { prisoner: '', description: '', severity: '' };
+const SEVERITIES = ['High', 'Medium', 'Low'];
 
 const IncidentReports = () => {
   const [incidents, setIncidents] = useState([]);
-  // Loading the list: only a failure here replaces the page.
+  const [prisoners, setPrisoners] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  // A failed add/edit/delete is shown on the page, which stays usable.
-  const [actionError, setActionError] = useState(null);
-  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [error, setError] = useState('');
+  const [severity, setSeverity] = useState('All');
 
-  // The form: null = closed, { incident: null } = adding, { incident } = editing that incident
+  // The dialog: null = closed, { incident: null } = adding, { incident } = editing
   const [form, setForm] = useState(null);
-  const currentIncident = form?.incident ?? null;
-  const [formData, setFormData] = useState({
-    prisoner: '', // ID
-    description: '',
-    severity: ''
-  });
+  const [formData, setFormData] = useState(EMPTY);
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const editing = form?.incident ?? null;
 
-  // Fetch incidents on component mount
   useEffect(() => {
-    const fetchIncidents = async () => {
-      try {
-        setIncidents(await getIncidents());
-      } catch (err) {
-        setLoadError('Failed to fetch incidents.');
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchIncidents();
+    Promise.all([getIncidents(), getPrisoners()])
+      .then(([allIncidents, allPrisoners]) => {
+        setIncidents(allIncidents);
+        setPrisoners(allPrisoners);
+      })
+      .catch(() => setLoadError("Couldn't load incidents. Refresh to try again."))
+      .finally(() => setLoading(false));
   }, []);
 
-  const handleInputChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleAddClick = () => {
-    setActionError(null);
-    setFormData({ prisoner: '', description: '', severity: '' });
-    setForm({ incident: null });
-  };
-
-  const handleEditClick = (incident) => {
-    setActionError(null);
+  const openForm = (incident) => {
+    setFormError('');
+    setFormData(
+      incident
+        ? { prisoner: incident.prisoner?._id ?? '', description: incident.description, severity: incident.severity }
+        : EMPTY
+    );
     setForm({ incident });
-    setFormData({
-      prisoner: incident.prisoner?._id ?? '', // null if the prisoner was deleted
-      description: incident.description,
-      severity: incident.severity
-    });
-  };
-
-  const handleDeleteClick = async (id) => {
-    if (window.confirm('Are you sure you want to delete this incident?')) {
-      setActionError(null);
-      try {
-        await deleteIncident(id);
-        setIncidents(incidents.filter(i => i._id !== id));
-      } catch (err) {
-        setActionError(err.response?.data?.message || 'Failed to delete incident.');
-        console.error(err);
-      }
-    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!formData.prisoner) {
+      setFormError('Choose the prisoner involved.');
+      return;
+    }
     setSaving(true);
-    setActionError(null);
-
+    setFormError('');
     try {
-      if (currentIncident) {
-        // Update existing incident
-        const updated = await updateIncident(currentIncident._id, formData);
-        setIncidents(incidents.map(i => i._id === currentIncident._id ? updated : i));
+      if (editing) {
+        const updated = await updateIncident(editing._id, formData);
+        setIncidents((current) => current.map((i) => (i._id === updated._id ? updated : i)));
       } else {
-        // Add new incident
         const added = await addIncident(formData);
-        setIncidents([...incidents, added]);
+        setIncidents((current) => [...current, added]);
       }
       setForm(null);
     } catch (err) {
-      // The form stays open with what was typed
-      setActionError(err.response?.data?.message || (currentIncident ? 'Failed to update incident.' : 'Failed to add incident.'));
-      console.error(err);
+      setFormError(err.response?.data?.message || "Couldn't save the incident.");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleCancel = () => {
-    setForm(null);
-    setActionError(null);
+  const handleDelete = async (incident) => {
+    if (!window.confirm('Delete this incident report? This cannot be undone.')) return;
+    setError('');
+    try {
+      await deleteIncident(incident._id);
+      setIncidents((current) => current.filter((i) => i._id !== incident._id));
+    } catch (err) {
+      setError(err.response?.data?.message || "Couldn't delete the incident.");
+    }
   };
 
-  if (loading) return <div>Loading incidents...</div>;
-  if (loadError) return <div>Error: {loadError}</div>;
+  const newestFirst = [...incidents].sort((a, b) => new Date(b.date) - new Date(a.date));
+  const shown = severity === 'All' ? newestFirst : newestFirst.filter((i) => i.severity === severity);
+  const count = (level) => incidents.filter((i) => i.severity === level).length;
 
   return (
-    <div className="incident-reports">
-      <h1>Incident Reports</h1>
-      <button onClick={handleAddClick} className="btn btn-primary">Add Incident</button>
-      {!form && <ActionError message={actionError} onDismiss={() => setActionError(null)} />}
+    <div className="ui-page ui-page--wide">
+      <PageHeader title="Incidents" subtitle="Incidents involving prisoners, newest first.">
+        <button type="button" className="ui-button ui-button--primary" onClick={() => openForm(null)}>Report an incident</button>
+      </PageHeader>
 
-      {form && (
-        <div className="form-overlay">
-          <form onSubmit={handleSubmit} className="incident-form">
-            <h2>{currentIncident ? 'Edit Incident' : 'Add New Incident'}</h2>
-            <ActionError message={actionError} onDismiss={() => setActionError(null)} />
-            <input
-              type="text"
-              name="prisoner"
-              placeholder="Prisoner ID"
+      <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
+
+      <section className="ui-card">
+        <div className="ui-toolbar">
+          <div className="ui-tabs" role="group" aria-label="Filter by severity">
+            {['All', ...SEVERITIES].map((level) => (
+              <button key={level} type="button" className="ui-tab" aria-pressed={severity === level} onClick={() => setSeverity(level)}>
+                {level}
+                <span className="ui-tab-count">{level === 'All' ? incidents.length : count(level)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {loading ? (
+          <LoadingRows />
+        ) : loadError ? (
+          <Alert tone="error">{loadError}</Alert>
+        ) : shown.length === 0 ? (
+          <p className="ui-empty">{severity === 'All' ? 'No incidents reported.' : `No ${severity.toLowerCase()} severity incidents.`}</p>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Prisoner</th>
+                  <th>What happened</th>
+                  <th>Severity</th>
+                  <th className="ui-th-actions"><span className="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((incident) => (
+                  <tr key={incident._id}>
+                    <td className="ui-cell-muted" style={{ whiteSpace: 'nowrap' }}>{formatEventDay(incident.date)}</td>
+                    <td><strong>{incident.prisoner?.name ?? 'Deleted prisoner'}</strong></td>
+                    <td>{incident.description}</td>
+                    <td><Badge>{incident.severity}</Badge></td>
+                    <td>
+                      <div className="ui-cell-actions">
+                        <button type="button" className="ui-button ui-button--small" onClick={() => openForm(incident)}>Edit</button>
+                        <button type="button" className="ui-button ui-button--small ui-button--danger" onClick={() => handleDelete(incident)}>Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <Dialog open={!!form} title={editing ? 'Edit incident' : 'Report an incident'} onClose={() => setForm(null)}>
+        <form onSubmit={handleSubmit}>
+          <Alert tone="error" onDismiss={() => setFormError('')}>{formError}</Alert>
+          <Field id="incident-prisoner" label="Prisoner">
+            <PrisonerPicker
+              id="incident-prisoner"
+              prisoners={prisoners}
               value={formData.prisoner}
-              onChange={handleInputChange}
+              onChange={(prisoner) => setFormData((current) => ({ ...current, prisoner }))}
               required
             />
+          </Field>
+          <Field id="incident-description" label="What happened">
             <textarea
-              name="description"
-              placeholder="Description"
+              id="incident-description"
+              className="ui-input"
               value={formData.description}
-              onChange={handleInputChange}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               required
             />
+          </Field>
+          <Field id="incident-severity" label="Severity">
             <select
-              name="severity"
+              id="incident-severity"
+              className="ui-input"
               value={formData.severity}
-              onChange={handleInputChange}
+              onChange={(e) => setFormData({ ...formData, severity: e.target.value })}
               required
             >
-              <option value="">Select Severity</option>
-              <option value="Low">Low</option>
-              <option value="Medium">Medium</option>
-              <option value="High">High</option>
+              <option value="" disabled>Choose…</option>
+              {SEVERITIES.map((level) => <option key={level} value={level}>{level}</option>)}
             </select>
-            <div className="form-buttons">
-              <button type="submit" className="btn btn-success" disabled={saving}>
-                {saving ? 'Saving...' : currentIncident ? 'Update' : 'Add'}
-              </button>
-              <button type="button" onClick={handleCancel} className="btn btn-secondary">Cancel</button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      <table className="incident-table">
-        <thead>
-          <tr>
-            <th>Prisoner Name</th>
-            <th>Description</th>
-            <th>Severity</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {incidents.map(incident => (
-            <tr key={incident._id}>
-              <td>{incident.prisoner?.name ?? 'Deleted prisoner'}</td>
-              <td>{incident.description}</td>
-              <td>{incident.severity}</td>
-              <td>
-                <button onClick={() => handleEditClick(incident)} className="btn btn-warning">Edit</button>
-                <button onClick={() => handleDeleteClick(incident._id)} className="btn btn-danger">Delete</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </Field>
+          <div className="ui-actions" style={{ marginTop: 0 }}>
+            <button type="submit" className="ui-button ui-button--primary" disabled={saving}>
+              {saving ? 'Saving…' : editing ? 'Save changes' : 'Report incident'}
+            </button>
+            <button type="button" className="ui-button" onClick={() => setForm(null)}>Cancel</button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 };

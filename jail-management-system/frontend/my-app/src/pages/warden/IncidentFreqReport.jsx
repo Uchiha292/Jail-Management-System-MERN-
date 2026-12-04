@@ -1,54 +1,58 @@
 import { useEffect, useState } from 'react';
 import { getIncidentFrequencyReport } from '../../api/reports';
-import '../../styles/IncidentFreqReport.css';
+import Alert from '../../components/Alert';
+import { BarCell, LoadingRows, PageHeader } from '../../components/ui';
 
+// How many incidents each prisoner has been involved in, most first.
 const IncidentFreqReport = () => {
-  const [reportData, setReportData] = useState([]);
+  const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const fetchIncidentFrequency = async () => {
-      try {
-        const report = await getIncidentFrequencyReport();
-        setReportData(report.data);
-        setLoading(false);
-      } catch {
-        setError('An error occurred while fetching the incident frequency report.');
-        setLoading(false);
-      }
-    };
-  
-    fetchIncidentFrequency();
+    getIncidentFrequencyReport()
+      .then((report) => setRows([...(report.data ?? [])].sort((a, b) => b.incidentCount - a.incidentCount)))
+      .catch(() => setError("Couldn't load the report. Refresh to try again."))
+      .finally(() => setLoading(false));
   }, []);
-  
 
-  if (loading) return <p>Loading incident frequency report...</p>;
-  if (error) return <p className="error-text">{error}</p>;
+  const max = Math.max(0, ...rows.map((r) => r.incidentCount));
+  const total = rows.reduce((sum, r) => sum + r.incidentCount, 0);
 
   return (
-    <div className="incident-frequency-report-container">
-      <h2>Incident Frequency Report</h2>
-      {reportData.length === 0 ? (
-        <p>No incidents found.</p>
-      ) : (
-        <table className="report-table">
-          <thead>
-            <tr>
-              <th>Prisoner Name</th>
-              <th>Incident Count</th>
-            </tr>
-          </thead>
-          <tbody>
-            {reportData.map((item) => (
-              <tr key={item.prisonerId}>
-                <td>{item.prisonerName}</td>
-                <td>{item.incidentCount}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+    <div className="ui-page">
+      <PageHeader
+        title="Incident frequency"
+        subtitle={loading || error ? 'Incidents per prisoner, most first.' : `${total} incidents across ${rows.length} prisoners, most first.`}
+      />
+      <section className="ui-card">
+        {loading ? (
+          <LoadingRows />
+        ) : error ? (
+          <Alert tone="error">{error}</Alert>
+        ) : rows.length === 0 ? (
+          <p className="ui-empty">No incidents recorded.</p>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Prisoner</th>
+                  <th>Incidents</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.prisonerId}>
+                    <td>{r.prisonerName}</td>
+                    <td style={{ width: '60%' }}><BarCell value={r.incidentCount} max={max} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

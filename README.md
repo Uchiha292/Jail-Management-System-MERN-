@@ -32,11 +32,11 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
 
 ## Tech Stack
 
-- **Frontend:** React, React Router, Axios, Redux, Create React App
+- **Frontend:** React, React Router, Axios, Vite
 - **Backend:** Node.js, Express.js
 - **Database:** MongoDB (Atlas)
 - **Authentication:** JSON Web Tokens (JWT), optional Google sign-in for existing visitors
-- **Styling:** CSS (Vanilla)
+- **Styling:** Plain CSS with shared design tokens (`src/index.css`) and components (`src/components/ui.jsx`, `src/styles/ui.css`)
 - **Other:** Bcrypt (for password hashing), Dotenv (for environment variables), Cors (for cross-origin requests)
 
 ## Installation

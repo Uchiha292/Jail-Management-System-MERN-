@@ -1,14 +1,14 @@
-// components/RoleSelectionRegister.jsx
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { getSetupStatus } from '../../api/wardens';
-import '../../styles/RoleSelection.css';
+import AuthLayout from '../../components/AuthLayout';
 
 // Only visitors can sign themselves up. Staff accounts are created by a warden:
-// jailers from "Manage Jailers", wardens from "Add Warden". The one exception is
+// jailers from "Jailers", wardens from "Add warden". The one exception is
 // first-time setup, when no warden exists yet and the first one must be created here.
 const RoleSelectionRegister = () => {
-  const [needsFirstWarden, setNeedsFirstWarden] = useState(false);
+  // null while checking; then whether the first warden still has to be created
+  const [needsFirstWarden, setNeedsFirstWarden] = useState(null);
 
   useEffect(() => {
     getSetupStatus()
@@ -16,28 +16,30 @@ const RoleSelectionRegister = () => {
       .catch(() => setNeedsFirstWarden(false));
   }, []);
 
+  // Visitors are the only ones who can register, so there is nothing to choose.
+  if (needsFirstWarden === false) return <Navigate to="/register/visitor" replace />;
+
   return (
-    <div className="role-selection-page">
-      <div className="role-selection-container">
-        <h1>Register as...</h1>
-        <div className="role-buttons">
-          <Link to="/register/visitor" className="role-btn visitor-btn">
-            <h2>Visitor</h2>
-            <p>Request visits to prisoners</p>
+    <AuthLayout title="Register" subtitle="Set up an account." back={{ to: '/', label: 'Home' }}>
+      {needsFirstWarden && (
+        <div className="role-options">
+          <Link to="/register/visitor" className="role-option">
+            <span>
+              <span className="role-option-title">Visitor</span>
+              <span className="role-option-text">Request visits to a prisoner</span>
+            </span>
+            <span className="role-option-arrow" aria-hidden="true">→</span>
           </Link>
-          {needsFirstWarden && (
-            <Link to="/register/warden" className="role-btn warden-btn">
-              <h2>Warden</h2>
-              <p>First-time setup: create the first warden account</p>
-            </Link>
-          )}
+          <Link to="/register/warden" className="role-option">
+            <span>
+              <span className="role-option-title">First warden</span>
+              <span className="role-option-text">First-time setup: no warden account exists yet</span>
+            </span>
+            <span className="role-option-arrow" aria-hidden="true">→</span>
+          </Link>
         </div>
-        <p>Jailer and warden accounts are created by a warden.</p>
-        <div className="back-link">
-          <Link to="/">Back to Home</Link>
-        </div>
-      </div>
-    </div>
+      )}
+    </AuthLayout>
   );
 };
 

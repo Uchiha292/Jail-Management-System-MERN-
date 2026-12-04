@@ -1,32 +1,31 @@
-// components/RoleSelectionLogin.jsx
 import { Link } from 'react-router-dom';
-import '../../styles/RoleSelection.css';
+import AuthLayout from '../../components/AuthLayout';
 
-const RoleSelectionLogin = () => {
-  return (
-    <div className="role-selection-page">
-      <div className="role-selection-container">
-        <h1>Login as...</h1>
-        <div className="role-buttons">
-          <Link to="/login/visitor" className="role-btn visitor-btn">
-            <h2>Visitor</h2>
-            <p>Access visitation features</p>
-          </Link>
-          <Link to="/login/warden" className="role-btn warden-btn">
-            <h2>Warden</h2>
-            <p>Access warden panel</p>
-          </Link>
-          <Link to="/login/jailer" className="role-btn jailer-btn">
-            <h2>Jailer</h2>
-            <p>Access jailer panel</p>
-          </Link>
-        </div>
-        <div className="back-link">
-          <Link to="/">Back to Home</Link>
-        </div>
-      </div>
+const ROLES = [
+  { to: '/login/visitor', title: 'Visitor', text: 'Request visits and follow their status' },
+  { to: '/login/jailer', title: 'Jailer', text: 'Prisoners, cells, visit requests and incidents' },
+  { to: '/login/warden', title: 'Warden', text: 'Transfers, staff, guidelines and reports' },
+];
+
+const RoleSelectionLogin = () => (
+  <AuthLayout
+    title="Log in"
+    subtitle="Who are you logging in as?"
+    back={{ to: '/', label: 'Home' }}
+    footer={<>New visitor? <Link to="/register/visitor">Create an account</Link></>}
+  >
+    <div className="role-options">
+      {ROLES.map((role) => (
+        <Link key={role.to} to={role.to} className="role-option">
+          <span>
+            <span className="role-option-title">{role.title}</span>
+            <span className="role-option-text">{role.text}</span>
+          </span>
+          <span className="role-option-arrow" aria-hidden="true">→</span>
+        </Link>
+      ))}
     </div>
-  );
-};
+  </AuthLayout>
+);
 
 export default RoleSelectionLogin;

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { loginVisitor } from '../../api/visitors';
 import { loginJailer } from '../../api/jailers';
 import { loginWarden } from '../../api/wardens';
-import BackButton from '../../components/BackButton';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import Alert from '../../components/Alert';
+import AuthLayout from '../../components/AuthLayout';
+import { Field } from '../../components/ui';
 import { setAuth } from '../../lib/auth';
-import '../../styles/LoginVisitor.css';
 
 // Per-role login request, where to go afterwards, and which key of the
 // response holds the user's details.
@@ -14,19 +15,19 @@ const LOGIN_CONFIG = {
     login: loginWarden,
     redirectPath: '/warden/home',
     userKey: 'warden',
-    title: 'Warden Login',
+    title: 'Warden login',
   },
   jailer: {
     login: loginJailer,
     redirectPath: '/jailer/home',
     userKey: 'jailer',
-    title: 'Jailer Login',
+    title: 'Jailer login',
   },
   visitor: {
     login: loginVisitor,
     redirectPath: '/home',
     userKey: 'visitor',
-    title: 'Visitor Login',
+    title: 'Visitor login',
   },
 };
 
@@ -35,6 +36,7 @@ const Login = () => {
   const navigate = useNavigate();
   // Hooks must run on every render, so they come before the early return below.
   const [formData, setFormData] = useState({ email: '', password: '' });
+  const [submitting, setSubmitting] = useState(false);
   // Set when lib/auth.js logged the user out because the account was deactivated.
   const [searchParams] = useSearchParams();
   const [errorMessage, setErrorMessage] = useState(
@@ -45,17 +47,9 @@ const Login = () => {
 
   if (!config) {
     return (
-      <div className="login-container">
-        <div className="back-button-wrapper">
-          <BackButton />
-        </div>
-        <h1 className="main-title">Jail Management System</h1>
-        <div className="login-box">
-          <h2 className="login-title">Login Error</h2>
-          <p className="error-message">Invalid login type. Please select your role.</p>
-          <button onClick={() => navigate('/login')} className="login-btn">Go to Role Selection</button>
-        </div>
-      </div>
+      <AuthLayout title="Page not found" subtitle="That login page doesn't exist." back={{ to: '/login', label: 'Choose your role' }}>
+        <Link to="/login" className="ui-button ui-button--primary" style={{ width: '100%' }}>Choose your role</Link>
+      </AuthLayout>
     );
   }
 
@@ -65,7 +59,8 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setErrorMessage(''); // Clear previous errors
+    setErrorMessage('');
+    setSubmitting(true);
 
     try {
       const data = await config.login(formData);
@@ -76,51 +71,31 @@ const Login = () => {
       });
       navigate(config.redirectPath);
     } catch (error) {
-      setErrorMessage(error.response?.data?.message || 'Invalid credentials or an error occurred during login.');
+      setErrorMessage(error.response?.data?.message || 'Wrong email or password, or the server could not be reached.');
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="login-container">
-      <div className="back-button-wrapper">
-        <BackButton />
-      </div>
-      <h1 className="main-title">Jail Management System</h1>
-      <div className="login-box">
-        <h2 className="login-title">
-          {config.title}
-        </h2>
-        {errorMessage && <p className="error-message">{errorMessage}</p>}
-
-        <form className="login-form" onSubmit={handleSubmit}>
-          <input
-            type="email"
-            name="email"
-            placeholder="Email"
-            value={formData.email}
-            onChange={handleChange}
-            className="form-input"
-            required
-          />
-          <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            value={formData.password}
-            onChange={handleChange}
-            className="form-input"
-            required
-          />
-          <button type="submit" className="login-btn">Login</button>
-        </form>
-
-        {userType === 'visitor' && (
-          <div className="register-link">
-            <p>New user? <span onClick={() => navigate('/register')} className="register-btn">Register here</span></p>
-          </div>
-        )}
-      </div>
-    </div>
+    <AuthLayout
+      title={config.title}
+      subtitle="Welcome back. Log in to continue."
+      back={{ to: '/login', label: 'Choose another role' }}
+      footer={userType === 'visitor' && <>New here? <Link to="/register/visitor">Create a visitor account</Link></>}
+    >
+      <Alert tone="error">{errorMessage}</Alert>
+      <form onSubmit={handleSubmit}>
+        <Field id="login-email" label="Email">
+          <input id="login-email" type="email" name="email" autoComplete="email" className="ui-input" value={formData.email} onChange={handleChange} required autoFocus />
+        </Field>
+        <Field id="login-password" label="Password">
+          <input id="login-password" type="password" name="password" autoComplete="current-password" className="ui-input" value={formData.password} onChange={handleChange} required />
+        </Field>
+        <button type="submit" className="ui-button ui-button--primary" disabled={submitting}>
+          {submitting ? 'Logging in…' : 'Log in'}
+        </button>
+      </form>
+    </AuthLayout>
   );
 };
 

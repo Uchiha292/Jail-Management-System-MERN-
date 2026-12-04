@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getTransferHistory } from '../../api/transfers';
 import Alert from '../../components/Alert';
-import { Badge } from '../../components/Dashboard';
+import { Badge } from '../../components/ui';
 import { formatDay } from '../../lib/dates';
 
 // Every transfer ever requested, newest first. A prisoner's name opens their own history.

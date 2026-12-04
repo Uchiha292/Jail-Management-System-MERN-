@@ -1,193 +1,214 @@
-// pages/CellManager.jsx
-import { useState, useEffect } from 'react';
-import { getCells, addCell, deleteCell, addPrisonerToCell, removePrisonerFromCell } from '../../api/cells';
+import { useEffect, useState } from 'react';
+import { addCell, addPrisonerToCell, deleteCell, getCells, removePrisonerFromCell } from '../../api/cells';
 import { getPrisoners } from '../../api/prisoners';
-import ActionError from '../../components/ActionError';
-import '../../styles/CellManager.css';
+import Alert from '../../components/Alert';
+import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+
+const byCellNo = (a, b) => String(a.cellNo).localeCompare(String(b.cellNo), undefined, { numeric: true });
 
 const CellManager = () => {
   const [cells, setCells] = useState([]);
-  const [prisoners, setPrisoners] = useState([]); // For assigning prisoners
-  // Loading the page: only a failure here replaces the page.
+  const [prisoners, setPrisoners] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  // A failed action (e.g. "Cell A-1 is full") is shown on the page, which stays usable.
-  const [actionError, setActionError] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  // A failed action (e.g. "Cell A-1 is full") shows above the cells, which stay usable.
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(null); // id of the cell an action is running on
+
+  const [adding, setAdding] = useState(false);
+  const [formData, setFormData] = useState({ cellNo: '', capacity: '' });
+  const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Add Cell form
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [formData, setFormData] = useState({ cellNo: '', capacity: '' });
-
   // The prisoner picked in each cell's "add" dropdown, by cell ID
-  const [selectedPrisoner, setSelectedPrisoner] = useState({});
+  const [selected, setSelected] = useState({});
 
-  // Fetch cells and prisoners on component mount
+  const reload = () => Promise.all([getCells(), getPrisoners()]).then(([allCells, allPrisoners]) => {
+    setCells(allCells);
+    setPrisoners(allPrisoners);
+  });
+
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [allCells, allPrisoners] = await Promise.all([getCells(), getPrisoners()]);
-        setCells(allCells);
-        setPrisoners(allPrisoners);
-      } catch (err) {
-        setLoadError('Failed to fetch data.');
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
+    reload()
+      .catch(() => setLoadError("Couldn't load cells. Refresh to try again."))
+      .finally(() => setLoading(false));
   }, []);
 
-  const handleInputChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleAddCellClick = () => {
-    setActionError(null);
-    setFormData({ cellNo: '', capacity: '' });
-    setIsFormOpen(true);
-  };
-
-  const handleDeleteCellClick = async (id) => {
-    if (window.confirm('Are you sure you want to delete this cell?')) {
-      setActionError(null);
-      try {
-        await deleteCell(id);
-        setCells(cells.filter(c => c._id !== id));
-      } catch (err) {
-        setActionError(err.response?.data?.message || 'Failed to delete cell.'); // e.g. cell still holds prisoners
-        console.error(err);
-      }
-    }
-  };
-
-  const handleAddPrisonerToCell = async (cellId) => {
-    const prisonerId = selectedPrisoner[cellId];
-    if (!prisonerId) {
-      setActionError('Please select a prisoner.');
-      return;
-    }
-    setActionError(null);
+  const run = async (cellId, action, failMessage) => {
+    setError('');
+    setBusy(cellId);
     try {
-      await addPrisonerToCell(cellId, prisonerId);
-      // Reload every cell: the prisoner may have been moved out of another one.
-      setCells(await getCells());
-      setSelectedPrisoner({ ...selectedPrisoner, [cellId]: '' });
+      await action();
+      // Reload everything: a prisoner added here may have left another cell.
+      await reload();
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to add prisoner to cell.'); // e.g. "Cell A-1 is full"
-      console.error(err);
+      setError(err.response?.data?.message || failMessage);
+    } finally {
+      setBusy(null);
     }
   };
 
-  const handleRemovePrisonerFromCell = async (cellId, prisonerId) => {
-    if (window.confirm('Are you sure you want to remove this prisoner from the cell?')) {
-      setActionError(null);
-      try {
-        const { GivenCell: updatedCell } = await removePrisonerFromCell(cellId, prisonerId);
-        setCells(cells.map(c => c._id === cellId ? updatedCell : c));
-      } catch (err) {
-        setActionError(err.response?.data?.message || 'Failed to remove prisoner from cell.');
-        console.error(err);
-      }
-    }
+  const handleAddPrisoner = (cell) => {
+    const prisonerId = selected[cell._id];
+    if (!prisonerId) return;
+    run(cell._id, async () => {
+      await addPrisonerToCell(cell._id, prisonerId);
+      setSelected((current) => ({ ...current, [cell._id]: '' }));
+    }, "Couldn't add the prisoner to this cell.");
   };
 
-  const handleSubmit = async (e) => {
+  const handleRemovePrisoner = (cell, prisoner) => {
+    if (!window.confirm(`Take ${prisoner.name} out of cell ${cell.cellNo}?`)) return;
+    run(cell._id, () => removePrisonerFromCell(cell._id, prisoner._id), "Couldn't remove the prisoner.");
+  };
+
+  const handleDeleteCell = (cell) => {
+    if (!window.confirm(`Delete cell ${cell.cellNo}?`)) return;
+    run(cell._id, () => deleteCell(cell._id), "Couldn't delete the cell.");
+  };
+
+  const handleCreate = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setActionError(null);
-
+    setFormError('');
     try {
-      // Add new cell
-      setCells([...cells, await addCell(formData)]);
-      setIsFormOpen(false);
+      const cell = await addCell(formData);
+      setCells((current) => [...current, cell]);
+      setAdding(false);
     } catch (err) {
-      // The form stays open with what was typed, e.g. after "Cell A-1 already exists"
-      setActionError(err.response?.data?.message || 'Failed to add cell.');
-      console.error(err);
+      setFormError(err.response?.data?.message || "Couldn't add the cell."); // e.g. "Cell A-1 already exists"
     } finally {
       setSaving(false);
     }
   };
 
-  const handleCancel = () => {
-    setIsFormOpen(false);
-    setActionError(null);
-  };
-
-  if (loading) return <div>Loading cells...</div>;
-  if (loadError) return <div>Error: {loadError}</div>;
+  const totalPlaces = cells.reduce((sum, c) => sum + c.capacity, 0);
+  const usedPlaces = cells.reduce((sum, c) => sum + (c.prisoners?.length ?? 0), 0);
 
   return (
-    <div className="cell-manager">
-      <h1>Cell Management</h1>
-      <button onClick={handleAddCellClick} className="btn btn-primary">Add Cell</button>
-      {!isFormOpen && <ActionError message={actionError} onDismiss={() => setActionError(null)} />}
+    <div className="ui-page ui-page--wide">
+      <PageHeader
+        title="Cells"
+        subtitle={loading ? null : `${cells.length} cells · ${usedPlaces} of ${totalPlaces} places used`}
+      >
+        <button
+          type="button"
+          className="ui-button ui-button--primary"
+          onClick={() => {
+            setFormData({ cellNo: '', capacity: '' });
+            setFormError('');
+            setAdding(true);
+          }}
+        >
+          Add cell
+        </button>
+      </PageHeader>
 
-      {isFormOpen && (
-        <div className="form-overlay">
-          <form onSubmit={handleSubmit} className="cell-form">
-            <h2>Add New Cell</h2>
-            <ActionError message={actionError} onDismiss={() => setActionError(null)} />
-            <input
-              type="text"
-              name="cellNo"
-              placeholder="Cell Number"
-              value={formData.cellNo}
-              onChange={handleInputChange}
-              required
-            />
-            <input
-              type="number"
-              name="capacity"
-              placeholder="Capacity"
-              value={formData.capacity}
-              onChange={handleInputChange}
-              required
-            />
-            <div className="form-buttons">
-              <button type="submit" className="btn btn-success" disabled={saving}>{saving ? 'Saving...' : 'Add Cell'}</button>
-              <button type="button" onClick={handleCancel} className="btn btn-secondary">Cancel</button>
-            </div>
-          </form>
+      <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
+
+      {loading ? (
+        <div className="ui-card"><LoadingRows /></div>
+      ) : loadError ? (
+        <Alert tone="error">{loadError}</Alert>
+      ) : cells.length === 0 ? (
+        <div className="ui-card"><p className="ui-empty">No cells yet. Add the first one.</p></div>
+      ) : (
+        <div className="ui-card-grid">
+          {[...cells].sort(byCellNo).map((cell) => {
+            const occupants = cell.prisoners ?? [];
+            const full = occupants.length >= cell.capacity;
+            const percent = Math.min((occupants.length / cell.capacity) * 100, 100);
+            const candidates = prisoners.filter((p) => !occupants.some((o) => o._id === p._id));
+            return (
+              <article key={cell._id} className="ui-card cell-card" aria-busy={busy === cell._id}>
+                <header className="cell-card-header">
+                  <h2 className="ui-card-title">Cell {cell.cellNo}</h2>
+                  {full ? <Badge>Full</Badge> : <span className="ui-cell-muted">{cell.capacity - occupants.length} free</span>}
+                </header>
+                <div className="cell-meter" aria-label={`${occupants.length} of ${cell.capacity} places used`}>
+                  <span className={`cell-meter-fill${full ? ' cell-meter-fill--full' : ''}`} style={{ width: `${percent}%` }} />
+                </div>
+                <p className="ui-cell-muted">{occupants.length} of {cell.capacity} places used</p>
+
+                {occupants.length > 0 ? (
+                  <ul className="cell-occupants">
+                    {occupants.map((p) => (
+                      <li key={p._id}>
+                        <span>{p.name} <span className="ui-cell-muted">· {p.crime}</span></span>
+                        <button
+                          type="button"
+                          className="ui-button ui-button--small"
+                          onClick={() => handleRemovePrisoner(cell, p)}
+                          disabled={busy === cell._id}
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="ui-empty">Empty</p>
+                )}
+
+                {!full && (
+                  <div className="ui-inline-form cell-add">
+                    <select
+                      className="ui-input"
+                      aria-label={`Prisoner to add to cell ${cell.cellNo}`}
+                      value={selected[cell._id] ?? ''}
+                      onChange={(e) => setSelected({ ...selected, [cell._id]: e.target.value })}
+                    >
+                      <option value="">Add a prisoner…</option>
+                      {candidates.map((p) => (
+                        <option key={p._id} value={p._id}>
+                          {p.name}{p.cellNumber ? ` (moves from ${p.cellNumber})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="ui-button"
+                      onClick={() => handleAddPrisoner(cell)}
+                      disabled={!selected[cell._id] || busy === cell._id}
+                    >
+                      Add
+                    </button>
+                  </div>
+                )}
+
+                <footer className="cell-card-footer">
+                  <button
+                    type="button"
+                    className="ui-link-button ui-link-button--danger"
+                    onClick={() => handleDeleteCell(cell)}
+                    disabled={busy === cell._id}
+                  >
+                    Delete cell
+                  </button>
+                </footer>
+              </article>
+            );
+          })}
         </div>
       )}
 
-      <div className="cell-list">
-        {cells.map(cell => (
-          <div key={cell._id} className="cell-card">
-            <h3>Cell {cell.cellNo}</h3>
-            <p>Capacity: {cell.capacity}</p>
-            <p>Occupants: {cell.prisoners?.length || 0} / {cell.capacity}</p>
-            <div className="cell-prisoners">
-              <h4>Occupants:</h4>
-              <ul>
-                {cell.prisoners?.map(p => (
-                  <li key={p._id}>
-                    {p.name} ({p.crime})
-                    <button onClick={() => handleRemovePrisonerFromCell(cell._id, p._id)} className="btn btn-danger btn-sm">Remove</button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="cell-actions">
-              <select
-                value={selectedPrisoner[cell._id] ?? ''}
-                onChange={(e) => setSelectedPrisoner({ ...selectedPrisoner, [cell._id]: e.target.value })}
-              >
-                <option value="">Select Prisoner to Add</option>
-                {prisoners.filter(p => !cell.prisoners?.some(cp => cp._id === p._id)).map(p => ( // Filter out prisoners already in this cell
-                  <option key={p._id} value={p._id}>{p.name}</option>
-                ))}
-              </select>
-              <button onClick={() => handleAddPrisonerToCell(cell._id)} className="btn btn-success btn-sm">Add to Cell</button>
-              <button onClick={() => handleDeleteCellClick(cell._id)} className="btn btn-danger btn-sm">Delete Cell</button>
-            </div>
+      <Dialog open={adding} title="Add a cell" onClose={() => setAdding(false)}>
+        <form onSubmit={handleCreate}>
+          <Alert tone="error" onDismiss={() => setFormError('')}>{formError}</Alert>
+          <div className="ui-form-grid">
+            <Field id="cell-no" label="Cell number">
+              <input id="cell-no" className="ui-input" placeholder="e.g. A-1" value={formData.cellNo} onChange={(e) => setFormData({ ...formData, cellNo: e.target.value })} required />
+            </Field>
+            <Field id="cell-capacity" label="Places">
+              <input id="cell-capacity" type="number" min="1" className="ui-input" value={formData.capacity} onChange={(e) => setFormData({ ...formData, capacity: e.target.value })} required />
+            </Field>
           </div>
-        ))}
-      </div>
+          <div className="ui-actions">
+            <button type="submit" className="ui-button ui-button--primary" disabled={saving}>{saving ? 'Adding…' : 'Add cell'}</button>
+            <button type="button" className="ui-button" onClick={() => setAdding(false)}>Cancel</button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 };

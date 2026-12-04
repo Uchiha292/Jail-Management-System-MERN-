@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { getSetupStatus, addWarden } from '../../api/wardens';
-import { useNavigate } from 'react-router-dom';
-import '../../styles/RegisterVisitor.css';
-import BackButton from '../../components/BackButton';
+import { Link, useNavigate } from 'react-router-dom';
+import Alert from '../../components/Alert';
+import AuthLayout from '../../components/AuthLayout';
+import { Field, PageHeader } from '../../components/ui';
 import { getAuth } from '../../lib/auth';
 
 const RegisterWarden = () => {
   const [formData, setFormData] = useState({
-    name: '', // Assuming name is unique for wardens based on your model
+    name: '', // unique among wardens
     email: '',
     password: '',
     confirmPassword: ''
@@ -15,6 +16,7 @@ const RegisterWarden = () => {
 
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
 
   // A logged-in warden can always add a colleague. Anyone else may only use
@@ -37,7 +39,7 @@ const RegisterWarden = () => {
     e.preventDefault();
 
     if (!formData.name || !formData.email || !formData.password || !formData.confirmPassword) {
-      setErrorMessage('Please fill in all fields.');
+      setErrorMessage('Please fill in every field.');
       return;
     }
 
@@ -46,6 +48,7 @@ const RegisterWarden = () => {
       return;
     }
 
+    setSubmitting(true);
     try {
       // Send everything except confirmPassword
       const wardenData = { name: formData.name, email: formData.email, password: formData.password };
@@ -54,7 +57,7 @@ const RegisterWarden = () => {
       // logged-in warden's token (added automatically) is required.
       const data = await addWarden(wardenData);
 
-      setSuccessMessage(data.message);
+      setSuccessMessage(isWarden ? `${wardenData.name} can now log in as a warden.` : data.message);
       setErrorMessage('');
 
       setFormData({
@@ -71,91 +74,74 @@ const RegisterWarden = () => {
       }
     } catch (error) {
       console.error("Warden registration error:", error);
-      setErrorMessage(error.response?.data?.message || 'An error occurred during registration.');
+      setErrorMessage(error.response?.data?.message || "Couldn't create the warden account.");
       setSuccessMessage('');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  // A logged-in warden sees this page inside the app frame, without the
-  // full-screen gradient of the logged-out setup page.
-  const pageClass = isWarden ? 'register-page register-page--in-app' : 'register-page';
+  const form = (
+    <form onSubmit={handleSubmit}>
+      <Field id="warden-name" label="Full name" hint="Must be different from every other warden's name.">
+        <input id="warden-name" name="name" className="ui-input" value={formData.name} onChange={handleChange} required />
+      </Field>
+      <Field id="warden-email" label="Email">
+        <input id="warden-email" type="email" name="email" autoComplete="off" className="ui-input" value={formData.email} onChange={handleChange} required />
+      </Field>
+      <Field id="warden-password" label="Password">
+        <input id="warden-password" type="password" name="password" autoComplete="new-password" className="ui-input" value={formData.password} onChange={handleChange} required />
+      </Field>
+      <Field id="warden-confirm" label="Confirm password">
+        <input id="warden-confirm" type="password" name="confirmPassword" autoComplete="new-password" className="ui-input" value={formData.confirmPassword} onChange={handleChange} required />
+      </Field>
+      <div className="ui-actions" style={{ marginTop: 0 }}>
+        <button type="submit" className="ui-button ui-button--primary" disabled={submitting}>
+          {submitting ? 'Creating…' : isWarden ? 'Add warden' : 'Create warden account'}
+        </button>
+      </div>
+    </form>
+  );
 
-  if (canRegister === null) {
-    return <div className={pageClass}><div className="register-box">Loading...</div></div>;
-  }
-
-  if (!canRegister) {
+  // A logged-in warden adds a colleague inside the app.
+  if (isWarden) {
     return (
-      <div className={pageClass}>
-        <div className="register-box">
-          {!isWarden && <BackButton />}
-          <h2 className="register-title">Warden Registration</h2>
-          <p className="error-message">
-            Warden accounts can only be created by an existing warden. Please log in as a warden and use &quot;Add Warden&quot;.
-          </p>
-          <div className="login-link">
-            <p><span className="login-btn" onClick={() => navigate('/login/warden')}>Go to warden login</span></p>
-          </div>
-        </div>
+      <div className="ui-page ui-page--narrow">
+        <PageHeader title="Add a warden" subtitle="Wardens can manage staff, transfers, guidelines and reports." />
+        <Alert tone="error" onDismiss={() => setErrorMessage('')}>{errorMessage}</Alert>
+        <Alert tone="success" onDismiss={() => setSuccessMessage('')}>{successMessage}</Alert>
+        <div className="ui-card">{form}</div>
       </div>
     );
   }
 
+  if (canRegister === null) {
+    return <AuthLayout title="Warden setup" subtitle="Checking…" />;
+  }
+
+  if (!canRegister) {
+    return (
+      <AuthLayout
+        title="Warden accounts"
+        subtitle="Warden accounts are created by an existing warden, from Add warden in the app."
+        back={{ to: '/', label: 'Home' }}
+      >
+        <Link to="/login/warden" className="ui-button ui-button--primary" style={{ width: '100%' }}>Go to warden login</Link>
+      </AuthLayout>
+    );
+  }
+
   return (
-    <div className={pageClass}>
-      <div className="register-box">
-        {!isWarden && <BackButton />}
-        <h2 className="register-title">{isWarden ? 'Add Warden' : 'Create the First Warden'}</h2>
-        {errorMessage && <p className="error-message">{errorMessage}</p>}
-        {successMessage && <p className="success-message">{successMessage}</p>}
-
-        <form className="register-form" onSubmit={handleSubmit}>
-          <input
-            type="text"
-            name="name"
-            placeholder="Warden Name (Unique)"
-            value={formData.name}
-            onChange={handleChange}
-            className="form-input"
-            required
-          />
-          <input
-            type="email"
-            name="email"
-            placeholder="Email Address"
-            value={formData.email}
-            onChange={handleChange}
-            className="form-input"
-            required
-          />
-          <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            value={formData.password}
-            onChange={handleChange}
-            className="form-input"
-            required
-          />
-          <input
-            type="password"
-            name="confirmPassword"
-            placeholder="Confirm Password"
-            value={formData.confirmPassword}
-            onChange={handleChange}
-            className="form-input"
-            required
-          />
-          <button type="submit" className="register-btn">Register Warden</button>
-        </form>
-
-        {!isWarden && (
-          <div className="login-link">
-            <p>Already registered? <span className="login-btn" onClick={() => navigate('/login/warden')}>Login here</span></p>
-          </div>
-        )}
-      </div>
-    </div>
+    <AuthLayout
+      title="Create the first warden"
+      subtitle="First-time setup. This account can then add jailers and other wardens."
+      back={{ to: '/register', label: 'Back' }}
+      footer={<>Already set up? <Link to="/login/warden">Log in</Link></>}
+    >
+      <Alert tone="error">{errorMessage}</Alert>
+      <Alert tone="success">{successMessage}</Alert>
+      {form}
+    </AuthLayout>
   );
 };
 

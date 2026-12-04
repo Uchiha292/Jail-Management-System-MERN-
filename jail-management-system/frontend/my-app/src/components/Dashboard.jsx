@@ -83,18 +83,5 @@ export const PanelRow = ({ title, meta, aside, to }) => {
   );
 };
 
-// Status words used across the app, coloured by what they mean.
-const BADGE_TONE = {
-  Pending: 'attention',
-  Approved: 'good',
-  Denied: 'danger',
-  Rejected: 'danger',
-  High: 'danger',
-  Medium: 'attention',
-  Low: 'neutral',
-  Full: 'danger',
-};
-
-export const Badge = ({ children, tone }) => (
-  <span className={`badge badge--${tone ?? BADGE_TONE[children] ?? 'neutral'}`}>{children}</span>
-);
+// Badge moved to components/ui.jsx; re-exported for the dashboard pages.
+export { Badge } from './ui';

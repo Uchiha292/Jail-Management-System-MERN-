@@ -1,200 +1,196 @@
-import { useState, useEffect } from 'react';
-import { getPrisoners, addPrisoner, updatePrisoner, deletePrisoner } from '../../api/prisoners';
-import ActionError from '../../components/ActionError';
-import '../../styles/PrisonerManager.css';
+import { useEffect, useState } from 'react';
+import { getCells } from '../../api/cells';
+import { addPrisoner, deletePrisoner, getPrisoners, updatePrisoner } from '../../api/prisoners';
+import Alert from '../../components/Alert';
+import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+
+const EMPTY = { name: '', age: '', crime: '', sentenceDuration: '', cellNumber: '' };
+
+const matchesSearch = (prisoner, text) =>
+  [prisoner.name, prisoner.crime, prisoner.cellNumber].some((v) => (v ?? '').toLowerCase().includes(text));
 
 const PrisonerManager = () => {
   const [prisoners, setPrisoners] = useState([]);
-  // Loading the list: only a failure here replaces the page.
+  const [cells, setCells] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  // A failed add/edit/delete is shown on the page, which stays usable.
-  const [actionError, setActionError] = useState(null);
-  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
 
-  // The form: null = closed, { prisoner: null } = adding, { prisoner } = editing that prisoner
+  // The dialog: null = closed, { prisoner: null } = adding, { prisoner } = editing
   const [form, setForm] = useState(null);
-  const currentPrisoner = form?.prisoner ?? null;
-  const [formData, setFormData] = useState({
-    name: '',
-    age: '',
-    crime: '',
-    sentenceDuration: '',
-    cellNumber: ''
-  });
+  const [formData, setFormData] = useState(EMPTY);
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const editing = form?.prisoner ?? null;
 
-  // Fetch prisoners on component mount
   useEffect(() => {
-    const fetchPrisoners = async () => {
-      try {
-        setPrisoners(await getPrisoners());
-      } catch (err) {
-        setLoadError('Failed to fetch prisoners.');
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchPrisoners();
+    Promise.all([getPrisoners(), getCells()])
+      .then(([allPrisoners, allCells]) => {
+        setPrisoners(allPrisoners);
+        setCells(allCells);
+      })
+      .catch(() => setLoadError("Couldn't load prisoners. Refresh to try again."))
+      .finally(() => setLoading(false));
   }, []);
 
-  const handleInputChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleAddClick = () => {
-    setActionError(null);
-    setFormData({ name: '', age: '', crime: '', sentenceDuration: '', cellNumber: '' });
-    setForm({ prisoner: null });
-  };
-
-  const handleEditClick = (prisoner) => {
-    setActionError(null);
+  const openForm = (prisoner) => {
+    setFormError('');
+    setFormData(
+      prisoner
+        ? {
+            name: prisoner.name,
+            age: prisoner.age,
+            crime: prisoner.crime,
+            sentenceDuration: prisoner.sentenceDuration,
+            cellNumber: prisoner.cellNumber ?? '',
+          }
+        : EMPTY
+    );
     setForm({ prisoner });
-    setFormData({
-      name: prisoner.name,
-      age: prisoner.age,
-      crime: prisoner.crime,
-      sentenceDuration: prisoner.sentenceDuration,
-      cellNumber: prisoner.cellNumber
-    });
   };
 
-  const handleDeleteClick = async (id) => {
-    if (window.confirm('Are you sure you want to delete this prisoner?')) {
-      setActionError(null);
-      try {
-        await deletePrisoner(id);
-        setPrisoners(prisoners.filter(p => p._id !== id));
-      } catch (err) {
-        setActionError(err.response?.data?.message || 'Failed to delete prisoner.');
-        console.error(err);
-      }
-    }
-  };
+  const update = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setActionError(null);
-
+    setFormError('');
     try {
-      if (currentPrisoner) {
-        // Update existing prisoner
-        const { prisoner } = await updatePrisoner(currentPrisoner._id, formData);
-        setPrisoners(prisoners.map(p => p._id === currentPrisoner._id ? prisoner : p));
+      if (editing) {
+        const { prisoner } = await updatePrisoner(editing._id, formData);
+        setPrisoners((current) => current.map((p) => (p._id === prisoner._id ? prisoner : p)));
       } else {
-        // Add new prisoner
         const { prisoner } = await addPrisoner(formData);
-        setPrisoners([...prisoners, prisoner]);
+        setPrisoners((current) => [...current, prisoner]);
       }
+      // Occupancy changed: reload cells so the dropdown shows free places correctly.
+      getCells().then(setCells).catch(() => {});
       setForm(null);
     } catch (err) {
-      // The form stays open with what was typed; the server explains cell
-      // problems, e.g. "Cell A-1 is full".
-      setActionError(err.response?.data?.message || (currentPrisoner ? 'Failed to update prisoner.' : 'Failed to add prisoner.'));
-      console.error(err);
+      // The dialog stays open with what was typed; the server explains, e.g. "Cell A-1 is full".
+      setFormError(err.response?.data?.message || "Couldn't save the prisoner.");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleCancel = () => {
-    setForm(null);
-    setActionError(null);
+  const handleDelete = async (prisoner) => {
+    if (!window.confirm(`Delete ${prisoner.name}'s record? This cannot be undone.`)) return;
+    setError('');
+    try {
+      await deletePrisoner(prisoner._id);
+      setPrisoners((current) => current.filter((p) => p._id !== prisoner._id));
+    } catch (err) {
+      setError(err.response?.data?.message || "Couldn't delete the prisoner.");
+    }
   };
 
-  if (loading) return <div>Loading prisoners...</div>;
-  if (loadError) return <div>Error: {loadError}</div>;
+  const text = search.trim().toLowerCase();
+  const shown = text ? prisoners.filter((p) => matchesSearch(p, text)) : prisoners;
+
+  // A cell can be chosen if it has room, or if it is the prisoner's current one.
+  const cellOptions = cells.map((c) => {
+    const used = c.prisoners?.length ?? 0;
+    const current = c.cellNo === (editing?.cellNumber ?? null);
+    return { cellNo: c.cellNo, label: `${c.cellNo} (${used}/${c.capacity})`, disabled: used >= c.capacity && !current };
+  });
 
   return (
-    <div className="prisoner-manager">
-      <h1>Prisoner Management</h1>
-      <button onClick={handleAddClick} className="btn btn-primary">Add Prisoner</button>
-      {!form && <ActionError message={actionError} onDismiss={() => setActionError(null)} />}
+    <div className="ui-page">
+      <PageHeader title="Prisoners" subtitle={loading ? null : `${prisoners.length} on record`}>
+        <button type="button" className="ui-button ui-button--primary" onClick={() => openForm(null)}>Add prisoner</button>
+      </PageHeader>
 
-      {form && (
-        <div className="form-overlay">
-          <form onSubmit={handleSubmit} className="prisoner-form">
-            <h2>{currentPrisoner ? 'Edit Prisoner' : 'Add New Prisoner'}</h2>
-            <ActionError message={actionError} onDismiss={() => setActionError(null)} />
-            <input
-              type="text"
-              name="name"
-              placeholder="Name"
-              value={formData.name}
-              onChange={handleInputChange}
-              required
-            />
-            <input
-              type="number"
-              name="age"
-              placeholder="Age"
-              value={formData.age}
-              onChange={handleInputChange}
-              required
-            />
-            <input
-              type="text"
-              name="crime"
-              placeholder="Crime"
-              value={formData.crime}
-              onChange={handleInputChange}
-              required
-            />
-            <input
-              type="text"
-              name="sentenceDuration"
-              placeholder="Sentence Duration"
-              value={formData.sentenceDuration}
-              onChange={handleInputChange}
-              required
-            />
-            <input
-              type="text"
-              name="cellNumber"
-              placeholder="Cell Number (optional, must be an existing cell)"
-              value={formData.cellNumber ?? ''}
-              onChange={handleInputChange}
-            />
-            <div className="form-buttons">
-              <button type="submit" className="btn btn-success" disabled={saving}>
-                {saving ? 'Saving...' : currentPrisoner ? 'Update' : 'Add'}
-              </button>
-              <button type="button" onClick={handleCancel} className="btn btn-secondary">Cancel</button>
-            </div>
-          </form>
+      <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
+
+      <section className="ui-card">
+        <div className="ui-toolbar">
+          <input
+            type="search"
+            className="ui-input ui-search"
+            placeholder="Search name, crime or cell"
+            aria-label="Search prisoners"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
-      )}
+        {loading ? (
+          <LoadingRows />
+        ) : loadError ? (
+          <Alert tone="error">{loadError}</Alert>
+        ) : shown.length === 0 ? (
+          <p className="ui-empty">{text ? `No prisoner matches “${search}”.` : 'No prisoners yet. Add the first one.'}</p>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Age</th>
+                  <th>Crime</th>
+                  <th>Sentence</th>
+                  <th>Cell</th>
+                  <th className="ui-th-actions"><span className="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((p) => (
+                  <tr key={p._id}>
+                    <td><strong>{p.name}</strong></td>
+                    <td>{p.age}</td>
+                    <td>{p.crime}</td>
+                    <td>{p.sentenceDuration}</td>
+                    <td>{p.cellNumber || <Badge tone="attention">No cell</Badge>}</td>
+                    <td>
+                      <div className="ui-cell-actions">
+                        <button type="button" className="ui-button ui-button--small" onClick={() => openForm(p)}>Edit</button>
+                        <button type="button" className="ui-button ui-button--small ui-button--danger" onClick={() => handleDelete(p)}>Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
-      <table className="prisoner-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Age</th>
-            <th>Crime</th>
-            <th>Sentence Duration</th>
-            <th>Cell Number</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {prisoners.map(prisoner => (
-            <tr key={prisoner._id}>
-              <td>{prisoner.name}</td>
-              <td>{prisoner.age}</td>
-              <td>{prisoner.crime}</td>
-              <td>{prisoner.sentenceDuration}</td>
-              <td>{prisoner.cellNumber}</td>
-              <td>
-                <button onClick={() => handleEditClick(prisoner)} className="btn btn-warning">Edit</button>
-                <button onClick={() => handleDeleteClick(prisoner._id)} className="btn btn-danger">Delete</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Dialog open={!!form} title={editing ? `Edit ${editing.name}` : 'Add a prisoner'} onClose={() => setForm(null)}>
+        <form onSubmit={handleSubmit}>
+          <Alert tone="error" onDismiss={() => setFormError('')}>{formError}</Alert>
+          <div className="ui-form-grid">
+            <Field id="prisoner-name" label="Full name" wide>
+              <input id="prisoner-name" name="name" className="ui-input" value={formData.name} onChange={update} required />
+            </Field>
+            <Field id="prisoner-age" label="Age">
+              <input id="prisoner-age" name="age" type="number" min="0" className="ui-input" value={formData.age} onChange={update} required />
+            </Field>
+            <Field id="prisoner-sentence" label="Sentence">
+              <input id="prisoner-sentence" name="sentenceDuration" className="ui-input" placeholder="e.g. 5 years" value={formData.sentenceDuration} onChange={update} required />
+            </Field>
+            <Field id="prisoner-crime" label="Crime" wide>
+              <input id="prisoner-crime" name="crime" className="ui-input" value={formData.crime} onChange={update} required />
+            </Field>
+            <Field id="prisoner-cell" label="Cell" hint="Full cells can't be chosen." wide>
+              <select id="prisoner-cell" name="cellNumber" className="ui-input" value={formData.cellNumber} onChange={update}>
+                <option value="">No cell</option>
+                {cellOptions.map((c) => (
+                  <option key={c.cellNo} value={c.cellNo} disabled={c.disabled}>
+                    {c.label}{c.disabled ? ' · full' : ''}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="ui-actions">
+            <button type="submit" className="ui-button ui-button--primary" disabled={saving}>
+              {saving ? 'Saving…' : editing ? 'Save changes' : 'Add prisoner'}
+            </button>
+            <button type="button" className="ui-button" onClick={() => setForm(null)}>Cancel</button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 };

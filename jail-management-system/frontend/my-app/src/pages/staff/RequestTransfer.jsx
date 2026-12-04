@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { getPrisoners } from '../../api/prisoners';
 import { getPendingTransfers, getTransferHistory, requestTransfer } from '../../api/transfers';
 import Alert from '../../components/Alert';
-import { Badge } from '../../components/Dashboard';
+import { Badge } from '../../components/ui';
 import PrisonerPicker from '../../components/PrisonerPicker';
 import { getAuth } from '../../lib/auth';
 import { formatDay, todayKey } from '../../lib/dates';
