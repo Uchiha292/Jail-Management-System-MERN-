@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { getPrisoners } from '../../api/prisoners';
 import { getPrisonerTransferHistory } from '../../api/transfers';
 import Alert from '../../components/Alert';
-import { Badge } from '../../components/ui';
+import { Badge, LoadingRows } from '../../components/ui';
 import PrisonerPicker from '../../components/PrisonerPicker';
 import { formatDay } from '../../lib/dates';
 
@@ -70,7 +70,7 @@ const PrisonerTransfers = () => {
         <section className="ui-card">
           <h2 className="ui-card-title">{prisoner ? prisoner.name : 'Transfers'}</h2>
           {loading ? (
-            <p className="ui-empty">Loading…</p>
+            <LoadingRows rows={3} />
           ) : result.error ? (
             <Alert tone="error">{result.error}</Alert>
           ) : result.transfers.length === 0 ? (
@@ -88,9 +88,9 @@ const PrisonerTransfers = () => {
                 <tbody>
                   {result.transfers.map((t) => (
                     <tr key={t._id}>
-                      <td>{t.fromFacility} → {t.toFacility}</td>
-                      <td>{formatDay(t.transferDate)}</td>
-                      <td><Badge>{t.status}</Badge></td>
+                      <td data-label="From → To">{t.fromFacility} → {t.toFacility}</td>
+                      <td data-label="Transfer date">{formatDay(t.transferDate)}</td>
+                      <td data-label="Status"><Badge>{t.status}</Badge></td>
                     </tr>
                   ))}
                 </tbody>

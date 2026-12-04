@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { getPrisoners } from '../../api/prisoners';
 import { getPendingTransfers, getTransferHistory, requestTransfer } from '../../api/transfers';
 import Alert from '../../components/Alert';
-import { Badge } from '../../components/ui';
+import { Badge, LoadingRows } from '../../components/ui';
 import PrisonerPicker from '../../components/PrisonerPicker';
 import { getAuth } from '../../lib/auth';
 import { formatDay, todayKey } from '../../lib/dates';
@@ -76,7 +76,14 @@ const RequestTransfer = () => {
     }
   };
 
-  if (loading) return <div className="ui-page"><p className="ui-empty">Loading…</p></div>;
+  if (loading) {
+    return (
+      <div className="ui-page">
+        <span className="skeleton skeleton-line" style={{ width: 220, height: '1.6rem', marginBottom: 24 }} />
+        <div className="ui-card"><LoadingRows rows={5} /></div>
+      </div>
+    );
+  }
 
   return (
     <div className="ui-page">
@@ -183,10 +190,10 @@ const RequestTransfer = () => {
               <tbody>
                 {pending.map((t) => (
                   <tr key={t._id}>
-                    <td>{t.prisoner?.name ?? 'Deleted prisoner'}</td>
-                    <td>{t.fromFacility} → {t.toFacility}</td>
-                    <td>{formatDay(t.transferDate)}</td>
-                    <td><Badge>{t.status}</Badge></td>
+                    <td data-label="Prisoner">{t.prisoner?.name ?? 'Deleted prisoner'}</td>
+                    <td data-label="From → To">{t.fromFacility} → {t.toFacility}</td>
+                    <td data-label="Date">{formatDay(t.transferDate)}</td>
+                    <td data-label="Status"><Badge>{t.status}</Badge></td>
                   </tr>
                 ))}
               </tbody>

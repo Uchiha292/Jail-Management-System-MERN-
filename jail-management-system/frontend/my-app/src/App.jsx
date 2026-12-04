@@ -29,6 +29,7 @@ import ManageJailers from './pages/warden/ManageJailers';
 import RequestTransfer from './pages/staff/RequestTransfer';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/AppLayout';
+import { ToastProvider } from './components/Toasts';
 
 // Old prisoner-lookup addresses (…/history/<id>, and …/history/prisoner for
 // the empty search) now live under …/prisoner.
@@ -48,63 +49,65 @@ const OldLoginRedirect = () => {
 function App() {
     return (
         <Router>
-            <Routes>
-                <Route path="/" element={<LandingPage />} />
+            <ToastProvider>
+                <Routes>
+                    <Route path="/" element={<LandingPage />} />
 
-                {/* General Registration and Login Routes */}
-                <Route path="/register" element={<RoleSelectionRegister />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/forgot-password" element={<ForgotPassword />} />
-                <Route path="/reset-password" element={<ResetPassword />} />
+                    {/* General Registration and Login Routes */}
+                    <Route path="/register" element={<RoleSelectionRegister />} />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/forgot-password" element={<ForgotPassword />} />
+                    <Route path="/reset-password" element={<ResetPassword />} />
 
-                {/* Specific Registration Routes */}
-                <Route path="/register/visitor" element={<RegisterVisitor />} />
+                    {/* Specific Registration Routes */}
+                    <Route path="/register/visitor" element={<RegisterVisitor />} />
 
-                <Route path="/login/:userType" element={<OldLoginRedirect />} />
+                    <Route path="/login/:userType" element={<OldLoginRedirect />} />
 
-                {/* Every logged-in page sits in the app frame (sidebar + page) */}
-                <Route element={<AppLayout />}>
-                    {/* Also open to logged-out users, who see them without the frame */}
-                    {/* Guidelines are public, like the API behind them */}
-                    <Route path="/guidelines" element={<GuidelinesPage />} />
-                    {/* First-time setup, or a logged-in warden adding a colleague (the page checks which) */}
-                    <Route path="/register/warden" element={<RegisterWarden />} />
+                    {/* Every logged-in page sits in the app frame (sidebar + page) */}
+                    <Route element={<AppLayout />}>
+                        {/* Also open to logged-out users, who see them without the frame */}
+                        {/* Guidelines are public, like the API behind them */}
+                        <Route path="/guidelines" element={<GuidelinesPage />} />
+                        {/* First-time setup, or a logged-in warden adding a colleague (the page checks which) */}
+                        <Route path="/register/warden" element={<RegisterWarden />} />
 
-                    {/* Visitor Panel Routes */}
-                    <Route element={<ProtectedRoute roles={['visitor']} />}>
-                        <Route path="/home" element={<VisitorHomePage />} />
-                        <Route path="/visitation-request" element={<VisitationRequest />} />
-                        <Route path="/visitation-history" element={<VisitationHistory />} />
+                        {/* Visitor Panel Routes */}
+                        <Route element={<ProtectedRoute roles={['visitor']} />}>
+                            <Route path="/home" element={<VisitorHomePage />} />
+                            <Route path="/visitation-request" element={<VisitationRequest />} />
+                            <Route path="/visitation-history" element={<VisitationHistory />} />
+                        </Route>
+
+                        {/* Warden Panel Routes */}
+                        <Route element={<ProtectedRoute roles={['warden']} />}>
+                            <Route path="/warden/home" element={<WardenHome />} />
+                            {/* The old menu pages: the sidebar now links straight to their entries */}
+                            <Route path="/warden/manage-transfers" element={<Navigate to="/warden/manage-transfers/pending" replace />} />
+                            <Route path="/warden/manage-transfers/history" element={<AllTransfers />} />
+                            <Route path="/warden/manage-transfers/history/:id" element={<OldPrisonerHistoryRedirect />} />
+                            <Route path="/warden/manage-transfers/prisoner" element={<PrisonerTransfers />} />
+                            <Route path="/warden/manage-transfers/prisoner/:id" element={<PrisonerTransfers />} />
+                            <Route path="/warden/manage-transfers/pending" element={<PendingTransfers />} />
+                            <Route path="/warden/reports" element={<Navigate to="/warden/report/incident-frequency" replace />} />
+                            <Route path="/warden/report/incident-frequency" element={<IncidentFreqReport />} />
+                            <Route path="/warden/report/prisoner-demographics" element={<PrisonerDemographicsReport />} />
+                            <Route path="/warden/manage-guidelines" element={<ManageGuidelines />} />
+                            <Route path="/warden/manage-jailers" element={<ManageJailers />} />
+                        </Route>
+
+                        {/* Jailer Panel Routes (wardens may use them too, matching the API) */}
+                        <Route element={<ProtectedRoute roles={['jailer', 'warden']} />}>
+                            <Route path="/jailer/home" element={<JailerHomePage />} />
+                            <Route path="/prisoner-manager" element={<PrisonerManager />} />
+                            <Route path="/visitation-handle" element={<VisitationHandle />} />
+                            <Route path="/incident-reports" element={<IncidentReports />} />
+                            <Route path="/cell-manager" element={<CellManager />} />
+                            <Route path="/transfers/request" element={<RequestTransfer />} />
+                        </Route>
                     </Route>
-
-                    {/* Warden Panel Routes */}
-                    <Route element={<ProtectedRoute roles={['warden']} />}>
-                        <Route path="/warden/home" element={<WardenHome />} />
-                        {/* The old menu pages: the sidebar now links straight to their entries */}
-                        <Route path="/warden/manage-transfers" element={<Navigate to="/warden/manage-transfers/pending" replace />} />
-                        <Route path="/warden/manage-transfers/history" element={<AllTransfers />} />
-                        <Route path="/warden/manage-transfers/history/:id" element={<OldPrisonerHistoryRedirect />} />
-                        <Route path="/warden/manage-transfers/prisoner" element={<PrisonerTransfers />} />
-                        <Route path="/warden/manage-transfers/prisoner/:id" element={<PrisonerTransfers />} />
-                        <Route path="/warden/manage-transfers/pending" element={<PendingTransfers />} />
-                        <Route path="/warden/reports" element={<Navigate to="/warden/report/incident-frequency" replace />} />
-                        <Route path="/warden/report/incident-frequency" element={<IncidentFreqReport />} />
-                        <Route path="/warden/report/prisoner-demographics" element={<PrisonerDemographicsReport />} />
-                        <Route path="/warden/manage-guidelines" element={<ManageGuidelines />} />
-                        <Route path="/warden/manage-jailers" element={<ManageJailers />} />
-                    </Route>
-
-                    {/* Jailer Panel Routes (wardens may use them too, matching the API) */}
-                    <Route element={<ProtectedRoute roles={['jailer', 'warden']} />}>
-                        <Route path="/jailer/home" element={<JailerHomePage />} />
-                        <Route path="/prisoner-manager" element={<PrisonerManager />} />
-                        <Route path="/visitation-handle" element={<VisitationHandle />} />
-                        <Route path="/incident-reports" element={<IncidentReports />} />
-                        <Route path="/cell-manager" element={<CellManager />} />
-                        <Route path="/transfers/request" element={<RequestTransfer />} />
-                    </Route>
-                </Route>
-            </Routes>
+                </Routes>
+            </ToastProvider>
         </Router>
     );
 }

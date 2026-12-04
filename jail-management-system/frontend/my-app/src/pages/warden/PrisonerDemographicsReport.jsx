@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getPrisonerDemographicsReport } from '../../api/reports';
 import Alert from '../../components/Alert';
-import { BarCell, LoadingRows, PageHeader } from '../../components/ui';
+import { BarCell, DownloadCsv, LoadingRows, PageHeader } from '../../components/ui';
 
 // The groups the backend makes (wardenReportController), youngest first.
 // MongoDB's $group returns them in no fixed order.
@@ -29,7 +29,16 @@ const PrisonerDemographicsReport = () => {
       <PageHeader
         title="Prisoner demographics"
         subtitle={loading || error ? 'Prisoners by age group.' : `${total} prisoners by age group.`}
-      />
+      >
+        <DownloadCsv
+          name="prisoner-demographics"
+          rows={groups}
+          columns={[
+            { label: 'Age group', value: (g) => g._id },
+            { label: 'Prisoners', value: (g) => g.count },
+          ]}
+        />
+      </PageHeader>
       <section className="ui-card">
         {loading ? (
           <LoadingRows />
@@ -49,8 +58,8 @@ const PrisonerDemographicsReport = () => {
               <tbody>
                 {groups.map((g) => (
                   <tr key={g._id}>
-                    <td>{g._id}</td>
-                    <td style={{ width: '60%' }}><BarCell value={g.count} max={max} /></td>
+                    <td data-label="Age group">{g._id}</td>
+                    <td data-label="Prisoners" style={{ width: '60%' }}><BarCell value={g.count} max={max} /></td>
                   </tr>
                 ))}
               </tbody>

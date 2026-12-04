@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { getCells } from '../../api/cells';
 import { addPrisoner, deletePrisoner, getPrisoners, updatePrisoner } from '../../api/prisoners';
 import Alert from '../../components/Alert';
-import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { useToast } from '../../components/Toasts';
+import { Badge, Dialog, DownloadCsv, Field, LoadingRows, PageHeader } from '../../components/ui';
 
 const EMPTY = { name: '', age: '', crime: '', sentenceDuration: '', cellNumber: '' };
 
@@ -16,6 +17,7 @@ const PrisonerManager = () => {
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const toast = useToast();
 
   // The dialog: null = closed, { prisoner: null } = adding, { prisoner } = editing
   const [form, setForm] = useState(null);
@@ -75,15 +77,25 @@ const PrisonerManager = () => {
     }
   };
 
-  const handleDelete = async (prisoner) => {
-    if (!window.confirm(`Delete ${prisoner.name}'s record? This cannot be undone.`)) return;
+  // Gone from the list at once; deleted on the server unless undone.
+  const handleDelete = (prisoner) => {
     setError('');
-    try {
-      await deletePrisoner(prisoner._id);
-      setPrisoners((current) => current.filter((p) => p._id !== prisoner._id));
-    } catch (err) {
-      setError(err.response?.data?.message || "Couldn't delete the prisoner.");
-    }
+    const index = prisoners.findIndex((p) => p._id === prisoner._id);
+    const putBack = () => setPrisoners((current) => [...current.slice(0, index), prisoner, ...current.slice(index)]);
+    setPrisoners((current) => current.filter((p) => p._id !== prisoner._id));
+    toast.later({
+      message: `Deleted ${prisoner.name}'s record.`,
+      run: async () => {
+        await deletePrisoner(prisoner._id);
+        // Their cell has a free place now.
+        getCells().then(setCells).catch(() => {});
+      },
+      undo: putBack,
+      failed: (err) => {
+        putBack();
+        return err.response?.data?.message || "Couldn't delete the prisoner.";
+      },
+    });
   };
 
   const text = search.trim().toLowerCase();
@@ -99,6 +111,18 @@ const PrisonerManager = () => {
   return (
     <div className="ui-page">
       <PageHeader title="Prisoners" subtitle={loading ? null : `${prisoners.length} on record`}>
+        <DownloadCsv
+          name="prisoners"
+          label={text ? 'Download these as CSV' : 'Download CSV'}
+          rows={shown}
+          columns={[
+            { label: 'Name', value: (p) => p.name },
+            { label: 'Age', value: (p) => p.age },
+            { label: 'Crime', value: (p) => p.crime },
+            { label: 'Sentence', value: (p) => p.sentenceDuration },
+            { label: 'Cell', value: (p) => p.cellNumber ?? '' },
+          ]}
+        />
         <button type="button" className="ui-button ui-button--primary" onClick={() => openForm(null)}>Add prisoner</button>
       </PageHeader>
 
@@ -137,11 +161,11 @@ const PrisonerManager = () => {
               <tbody>
                 {shown.map((p) => (
                   <tr key={p._id}>
-                    <td><strong>{p.name}</strong></td>
-                    <td>{p.age}</td>
-                    <td>{p.crime}</td>
-                    <td>{p.sentenceDuration}</td>
-                    <td>{p.cellNumber || <Badge tone="attention">No cell</Badge>}</td>
+                    <td data-label="Name"><strong>{p.name}</strong></td>
+                    <td data-label="Age">{p.age}</td>
+                    <td data-label="Crime">{p.crime}</td>
+                    <td data-label="Sentence">{p.sentenceDuration}</td>
+                    <td data-label="Cell">{p.cellNumber || <Badge tone="attention">No cell</Badge>}</td>
                     <td>
                       <div className="ui-cell-actions">
                         <button type="button" className="ui-button ui-button--small" onClick={() => openForm(p)}>Edit</button>

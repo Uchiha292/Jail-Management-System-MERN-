@@ -25,12 +25,12 @@ const VisitTable = ({ visits, upcoming }) => (
       <tbody>
         {visits.map((v) => (
           <tr key={v._id}>
-            <td>
+            <td data-label="Date">
               <strong>{formatDay(v.visitDate)}</strong>
               {upcoming && <div className="ui-cell-muted">{relativeDay(v.visitDate)}</div>}
             </td>
-            <td>{v.prisonerId?.name ?? 'Unknown prisoner'}</td>
-            <td>
+            <td data-label="Prisoner">{v.prisonerId?.name ?? 'Unknown prisoner'}</td>
+            <td data-label="Status">
               <Badge>{v.status}</Badge>
               {upcoming && <div className="ui-cell-muted">{STATUS_NOTE[v.status]}</div>}
             </td>

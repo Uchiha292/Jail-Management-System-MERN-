@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addJailer, changeJailerStatus, getJailers, updateJailer } from '../../api/jailers';
 import Alert from '../../components/Alert';
+import { useToast } from '../../components/Toasts';
 import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
 
 const message = (err, fallback) => err.response?.data?.message || fallback;
@@ -9,9 +10,8 @@ const ManageJailers = () => {
   const [jailers, setJailers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(null);
+  const toast = useToast();
 
   // The dialog: null = closed, { jailer: null } = adding, { jailer } = editing
   const [form, setForm] = useState(null);
@@ -39,17 +39,18 @@ const ManageJailers = () => {
     setSaving(true);
     setFormError('');
     try {
+      // A deactivation still waiting for Undo goes first, so the reload below shows it.
+      await toast.flush();
       if (editing) {
         // A blank password keeps the current one.
         const changes = { name: formData.name, email: formData.email };
         if (formData.password) changes.password = formData.password;
         await updateJailer(editing._id, changes);
-        setSuccess(`Saved ${formData.name}.`);
+        toast.show(`Saved ${formData.name}.`);
       } else {
         await addJailer(formData);
-        setSuccess(`Added ${formData.name}. They can log in with ${formData.email}.`);
+        toast.show(`Added ${formData.name}. They can log in with ${formData.email}.`);
       }
-      setError('');
       setForm(null);
       await reload();
     } catch (err) {
@@ -59,19 +60,32 @@ const ManageJailers = () => {
     }
   };
 
+  const setActive = (id, isActive) =>
+    setJailers((current) => current.map((j) => (j._id === id ? { ...j, isActive } : j)));
+
+  // Deactivating logs the jailer out, so it waits for Undo like a delete.
+  // Activating is harmless and happens at once.
   const handleToggle = async (jailer) => {
-    const action = jailer.isActive ? 'deactivate' : 'activate';
-    const warning = jailer.isActive ? ' They will be logged out and unable to log in.' : '';
-    if (!window.confirm(`${action === 'deactivate' ? 'Deactivate' : 'Activate'} ${jailer.name}?${warning}`)) return;
+    if (jailer.isActive) {
+      setActive(jailer._id, false);
+      toast.later({
+        message: `Deactivated ${jailer.name}. They can no longer log in.`,
+        run: () => changeJailerStatus(jailer._id, 'deactivate'),
+        undo: () => setActive(jailer._id, true),
+        failed: (err) => {
+          setActive(jailer._id, true);
+          return message(err, "Couldn't deactivate the jailer.");
+        },
+      });
+      return;
+    }
     setBusy(jailer._id);
     try {
-      const data = await changeJailerStatus(jailer._id, action);
-      setSuccess(data.message);
-      setError('');
-      await reload();
+      await changeJailerStatus(jailer._id, 'activate');
+      setActive(jailer._id, true);
+      toast.show(`Activated ${jailer.name}. They can log in again.`);
     } catch (err) {
-      setError(message(err, `Couldn't ${action} the jailer.`));
-      setSuccess('');
+      toast.show(message(err, "Couldn't activate the jailer."), { tone: 'error' });
     } finally {
       setBusy(null);
     }
@@ -84,9 +98,6 @@ const ManageJailers = () => {
       <PageHeader title="Jailers" subtitle={loading ? null : `${active} active · ${jailers.length - active} deactivated`}>
         <button type="button" className="ui-button ui-button--primary" onClick={() => openForm(null)}>Add jailer</button>
       </PageHeader>
-
-      <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
-      <Alert tone="success" onDismiss={() => setSuccess('')}>{success}</Alert>
 
       <section className="ui-card">
         {loading ? (
@@ -109,9 +120,9 @@ const ManageJailers = () => {
               <tbody>
                 {jailers.map((j) => (
                   <tr key={j._id}>
-                    <td><strong>{j.name}</strong></td>
-                    <td>{j.email}</td>
-                    <td><Badge>{j.isActive ? 'Active' : 'Deactivated'}</Badge></td>
+                    <td data-label="Name"><strong>{j.name}</strong></td>
+                    <td data-label="Email">{j.email}</td>
+                    <td data-label="Status"><Badge>{j.isActive ? 'Active' : 'Deactivated'}</Badge></td>
                     <td>
                       <div className="ui-cell-actions">
                         <button type="button" className="ui-button ui-button--small" onClick={() => openForm(j)}>Edit</button>
