@@ -1,46 +1,52 @@
-import { Link } from 'react-router-dom';
-import '../../styles/HomePage.css';
+import { getCells } from '../../api/cells';
+import { getIncidents } from '../../api/incidents';
+import { getPrisoners } from '../../api/prisoners';
+import { getVisitReviewQueue } from '../../api/visitationRequests';
+import { DashboardHeader, StatGrid } from '../../components/Dashboard';
+import {
+  CellsPanel,
+  IncidentsPanel,
+  IncidentsStat,
+  OccupancyStat,
+  PrisonersStat,
+  VisitRequestsPanel,
+  VisitRequestsStat,
+} from '../../components/FacilityDashboard';
+import { getAuth } from '../../lib/auth';
+import { greeting } from '../../lib/dates';
+import { useDashboardData } from '../../lib/useDashboardData';
 
+const LOADERS = {
+  visits: getVisitReviewQueue,
+  cells: getCells,
+  prisoners: getPrisoners,
+  incidents: getIncidents,
+};
 
+// The jailer's start page: what needs doing today, each figure linking to its page.
 const JailerHomePage = () => {
+  const dashboard = useDashboardData(LOADERS);
+  const firstName = getAuth().user?.name?.split(' ')[0];
+
   return (
-    <div className="home-page">
-      <header className="hero">
-        <div className="overlay"></div>
-        <div className="hero-content">
-          <h1>Welcome to the Jail Management System</h1>
-          <p>Manage inmates, cells, visit requests and incidents.</p>
-        </div>
-      </header>
+    <div className="dashboard">
+      <DashboardHeader
+        title={`${greeting()}${firstName ? `, ${firstName}` : ''}`}
+        subtitle="Here is what needs your attention today."
+      />
 
-      <main className="features">
-        <div className="card-container">
-          <div className="card">
-            <h2>Inmate Management</h2>
-            <p>View all prisoners and manage their records.</p>
-            <Link className="btn" to="/prisoner-manager">Get Started</Link>
-          </div>
+      <StatGrid>
+        <VisitRequestsStat {...dashboard} />
+        <OccupancyStat {...dashboard} />
+        <PrisonersStat {...dashboard} />
+        <IncidentsStat {...dashboard} />
+      </StatGrid>
 
-          <div className="card">
-            <h2>Visitation Management</h2>
-            <p>Review and approve visitation requests.</p>
-            <Link className="btn" to="/visitation-handle">Get Started</Link>
-          </div>
-
-          <div className="card">
-            <h2>Incident Reports</h2>
-            <p>Record and follow up on incidents in the prison.</p>
-            <Link className="btn" to="/incident-reports">View Reports</Link>
-          </div>
-
-          <div className="card">
-            <h2>Cell Management</h2>
-            <p>Assign prisoners to cells.</p>
-            <Link className="btn" to="/cell-manager">Get Started</Link>
-          </div>
-
-        </div>
-      </main>
+      <div className="panel-grid">
+        <VisitRequestsPanel {...dashboard} />
+        <CellsPanel {...dashboard} />
+        <IncidentsPanel {...dashboard} />
+      </div>
     </div>
   );
 };
