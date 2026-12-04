@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getJailers, addJailer, updateJailer, changeJailerStatus } from '../../api/jailers';
-import BackButton from '../../components/BackButton';
 import '../../styles/ManageJailers.css';
 
 // Turns an axios error into a readable message.
@@ -113,7 +112,6 @@ const ManageJailers = () => {
 
   return (
     <div className="manage-jailers-container">
-      <BackButton />
       <h2>Manage Jailers</h2>
 
       {message && <p className="success-message">{message}</p>}

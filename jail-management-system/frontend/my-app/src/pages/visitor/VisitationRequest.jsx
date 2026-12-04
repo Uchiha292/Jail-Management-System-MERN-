@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getPrisoners } from '../../api/prisoners';
 import { requestVisit } from '../../api/visitationRequests';
-import BackButton from '../../components/BackButton';
 import '../../styles/VisitationRequest.css';
 import { getAuth } from '../../lib/auth';
 
@@ -59,7 +58,6 @@ function VisitationRequest() {
 
     return (
         <div className="visitation-request-container">
-            <BackButton />
             <h2 className="visitation-title">Request a Visitation</h2>
             <form onSubmit={handleSubmit} className="form">
                 <div className="form-group">

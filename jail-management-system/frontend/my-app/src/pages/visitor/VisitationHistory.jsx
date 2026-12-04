@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import BackButton from "../../components/BackButton";
 import { getVisitHistory } from "../../api/visitationRequests";
 import "../../styles/VisitationHistory.css";
 import { getAuth } from "../../lib/auth";
@@ -33,7 +32,6 @@ const VisitationHistory = () => {
 
   return (
     <div className="visitation-history-container">
-      <BackButton />
       <h2 className="history-title">Visitation History</h2>
       {history.length === 0 ? (
         <p className="no-history-text">No visitation history found.</p>

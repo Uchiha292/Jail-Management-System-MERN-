@@ -8,6 +8,11 @@
   background: linear-gradient(to right, #1e3c72, #2a5298);
 }
 
+.register-page--in-app {
+  min-height: 0;
+  background: none;
+}
+
 .register-box {
   background: #ffffff;
   padding: 2rem;

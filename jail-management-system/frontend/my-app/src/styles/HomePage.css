@@ -1,6 +1,5 @@
 /* General styling */
 .home-page {
-  min-height: 100vh;
   background-color: #f4f4f9;
 }
 
@@ -104,14 +103,6 @@
 
 .btn:hover {
   background-color: #0056b3;
-}
-
-.logout-card .btn {
-  background-color: #dc3545;
-}
-
-.logout-card .btn:hover {
-  background-color: #a71d2a;
 }
 
 /* Responsive Design */
