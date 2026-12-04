@@ -1,19 +1,11 @@
-body {
-  font-family: 'Roboto', sans-serif;
-  background: linear-gradient(to right, #1e3c72, #2a5298);
-  margin: 0;
-  padding: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100vh;
-}
-
 .register-page {
   display: flex;
   justify-content: center;
   align-items: center;
   width: 100%;
+  min-height: 100vh;
+  padding: 20px;
+  background: linear-gradient(to right, #1e3c72, #2a5298);
 }
 
 .register-box {
@@ -47,7 +39,7 @@ body {
   box-shadow: 0px 0px 4px rgba(30, 60, 114, 0.4);
 }
 
-.register-btn {
+.register-form .register-btn {
   background: #1e3c72;
   color: #ffffff;
   padding: 10px 20px;
@@ -59,7 +51,7 @@ body {
   transition: background 0.3s;
 }
 
-.register-btn:hover {
+.register-form .register-btn:hover {
   background: #2a5298;
 }
 
@@ -88,12 +80,12 @@ body {
   font-size: 0.9rem;
 }
 
-.login-btn {
+.login-link .login-btn {
   color: #1e3c72;
   font-weight: bold;
   cursor: pointer;
 }
 
-.login-btn:hover {
+.login-link .login-btn:hover {
   text-decoration: underline;
 }

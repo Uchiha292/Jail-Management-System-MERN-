@@ -87,7 +87,7 @@ const Login = () => {
       </div>
       <h1 className="main-title">Jail Management System</h1>
       <div className="login-box">
-        <h2 className="login-title" style={{ color: userType === 'warden' || userType === 'jailer' ? 'black' : undefined }}>
+        <h2 className="login-title">
           {config.title}
         </h2>
         {errorMessage && <p className="error-message">{errorMessage}</p>}

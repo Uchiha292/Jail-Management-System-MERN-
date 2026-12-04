@@ -1,9 +1,6 @@
 /* General styling */
-body {
-  font-family: 'Arial', sans-serif;
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+.home-page {
+  min-height: 100vh;
   background-color: #f4f4f9;
 }
 

@@ -58,7 +58,6 @@
 .visitor-btn:hover {
   background-color: #218838; /* Darker green on hover */
   color: white;
-  transform: scale(1.1);
 
 }
 
@@ -70,19 +69,17 @@
 .warden-btn:hover {
   background-color: #0069d9; /* Darker blue on hover */
   color: white;
-  transform: scale(1.1);
 }
 
 .jailer-btn {
   background-color: #ffc107; /* Yellow/Orange */
-  color: white; /* Dark text for contrast */
+  color: #212529; /* dark text: white on yellow fails contrast */
   border-color: #e0a800; /* Darker yellow border */
 }
 
 .jailer-btn:hover {
   background-color: #e0a800; /* Darker yellow on hover */
-  color: white;
-  transform: scale(1.1);
+  color: #212529;
 }
 
 .role-btn h2 {
