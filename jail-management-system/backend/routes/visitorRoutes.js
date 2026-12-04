@@ -2,17 +2,17 @@ const express = require("express");
 const { requireRole, STAFF, ROLES } = require("../middleware/authMiddleware");
 const {
   registerVisitor,
-  loginVisitor,
   googleLoginVisitor,
   getAllVisitors,
   getMyProfile,
   getVisitorById,
 } = require("../controllers/visitorController");
+const { loginAs } = require("../controllers/authController");
 
 const router = express.Router();
 
 router.post("/register", registerVisitor);
-router.post("/login", loginVisitor);
+router.post("/login", loginAs(ROLES.VISITOR)); // older clients; the app uses /api/auth/login
 router.post("/google", googleLoginVisitor); // sign in with a Google ID token
 
 router.get("/", requireRole(...STAFF), getAllVisitors);

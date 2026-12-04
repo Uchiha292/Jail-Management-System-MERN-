@@ -97,9 +97,13 @@ CORS_ORIGIN=http://localhost:5173   # frontend address(es), comma-separated
 MONGO_URI=mongodb+srv://<user>:<password>@<cluster-host>/<db-name>
 GOOGLE_CLIENT_ID=<your-google-client-id>   # optional
 JWT_SECRET=<random 64-char hex>
+FRONTEND_URL=http://localhost:5173   # optional: where password reset links point
+SMTP_HOST=   SMTP_PORT=587   SMTP_USER=   SMTP_PASS=   MAIL_FROM=   # optional: email for password resets
 ```
 
 Generate `JWT_SECRET` with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI` or `JWT_SECRET` is missing.
+
+Everyone logs in at `/login` with email and password; the server finds whether the account is a warden, jailer or visitor (an email with several kinds of account is asked which to use). "Forgot password?" emails a link that works once, for 30 minutes. Without `SMTP_HOST`, the backend prints that email, link included, to its console instead of sending it, which is enough for local development.
 
 Google sign-in is optional. It lets a visitor who already has an account sign in with a Google account that uses the same email; it cannot create an account, because registration needs a CNIC and contact number. To turn it on, create an OAuth client ID of type "Web application" in Google Cloud Console, add `http://localhost:5173` (and your deployed frontend address) to its authorised JavaScript origins, and set the same ID as `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/my-app/.env`. Leave both empty to run without it.
 

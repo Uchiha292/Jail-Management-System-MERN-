@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { addGuideline, deleteGuideline, getGuidelines, updateGuideline } from '../../api/guidelines';
 import Alert from '../../components/Alert';
+import { useToast } from '../../components/Toasts';
+import { LoadingRows } from '../../components/ui';
 
 // Fields for a guideline, used both to add one and to edit one in place.
 const GuidelineFields = ({ idPrefix, value, onChange }) => (
@@ -38,7 +40,6 @@ const ManageGuidelines = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   const [draft, setDraft] = useState(EMPTY);
   const [adding, setAdding] = useState(false);
@@ -46,6 +47,7 @@ const ManageGuidelines = () => {
   // The guideline being edited: { id, title, description }, or null.
   const [editing, setEditing] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const toast = useToast();
 
   useEffect(() => {
     getGuidelines()
@@ -54,10 +56,7 @@ const ManageGuidelines = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const clearMessages = () => {
-    setError('');
-    setSuccess('');
-  };
+  const clearMessages = () => setError('');
 
   const handleAdd = async (e) => {
     e.preventDefault();
@@ -67,7 +66,7 @@ const ManageGuidelines = () => {
       const { guideline } = await addGuideline(draft);
       setGuidelines((current) => [...current, guideline]);
       setDraft(EMPTY);
-      setSuccess(`Added “${guideline.title}”. Visitors can see it now.`);
+      toast.show(`Added “${guideline.title}”. Visitors can see it now.`);
     } catch (err) {
       setError(err.response?.data?.message || "Couldn't add the guideline.");
     } finally {
@@ -83,7 +82,7 @@ const ManageGuidelines = () => {
       const { guideline } = await updateGuideline(editing.id, { title: editing.title, description: editing.description });
       setGuidelines((current) => current.map((g) => (g._id === guideline._id ? guideline : g)));
       setEditing(null);
-      setSuccess('Guideline updated.');
+      toast.show('Guideline updated.');
     } catch (err) {
       setError(err.response?.data?.message || "Couldn't save the guideline.");
     } finally {
@@ -91,19 +90,23 @@ const ManageGuidelines = () => {
     }
   };
 
-  const handleDelete = async (guideline) => {
-    if (!window.confirm(`Delete “${guideline.title}”? Visitors will no longer see it.`)) return;
+  // Gone from the list at once; deleted on the server unless undone.
+  const handleDelete = (guideline) => {
     clearMessages();
-    setBusyId(guideline._id);
-    try {
-      await deleteGuideline(guideline._id);
-      setGuidelines((current) => current.filter((g) => g._id !== guideline._id));
-      setSuccess(`Deleted “${guideline.title}”.`);
-    } catch (err) {
-      setError(err.response?.data?.message || "Couldn't delete the guideline.");
-    } finally {
-      setBusyId(null);
-    }
+    // Back in its old place: the list keeps the order guidelines were added in.
+    const index = guidelines.findIndex((g) => g._id === guideline._id);
+    const putBack = () =>
+      setGuidelines((current) => [...current.slice(0, index), guideline, ...current.slice(index)]);
+    setGuidelines((current) => current.filter((g) => g._id !== guideline._id));
+    toast.later({
+      message: `Deleted “${guideline.title}”. Visitors no longer see it.`,
+      run: () => deleteGuideline(guideline._id),
+      undo: putBack,
+      failed: (err) => {
+        putBack();
+        return err.response?.data?.message || "Couldn't delete the guideline.";
+      },
+    });
   };
 
   return (
@@ -116,7 +119,6 @@ const ManageGuidelines = () => {
       </header>
 
       <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
-      <Alert tone="success" onDismiss={() => setSuccess('')}>{success}</Alert>
 
       <form className="ui-card" onSubmit={handleAdd}>
         <h2 className="ui-card-title">Add a guideline</h2>
@@ -131,7 +133,7 @@ const ManageGuidelines = () => {
       <section className="ui-card">
         <h2 className="ui-card-title">Published ({guidelines.length})</h2>
         {loading ? (
-          <p className="ui-empty">Loading…</p>
+          <LoadingRows />
         ) : loadError ? (
           <Alert tone="error">{loadError}</Alert>
         ) : guidelines.length === 0 ? (

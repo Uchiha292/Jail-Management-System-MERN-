@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getTransferHistory } from '../../api/transfers';
 import Alert from '../../components/Alert';
-import { Badge } from '../../components/ui';
-import { formatDay } from '../../lib/dates';
+import { Badge, DownloadCsv, LoadingRows } from '../../components/ui';
+import { dayKey, formatDay } from '../../lib/dates';
 
 // Every transfer ever requested, newest first. A prisoner's name opens their own history.
 const AllTransferHistory = () => {
@@ -25,12 +25,25 @@ const AllTransferHistory = () => {
           <h1 className="ui-page-title">Transfer history</h1>
           <p className="ui-page-subtitle">All transfer requests, newest first.</p>
         </div>
-        <Link to="/transfers/request" className="ui-button ui-button--primary">Request a transfer</Link>
+        <div className="ui-header-actions">
+          <DownloadCsv
+            name="transfers"
+            rows={transfers}
+            columns={[
+              { label: 'Prisoner', value: (t) => t.prisoner?.name ?? 'Deleted prisoner' },
+              { label: 'From', value: (t) => t.fromFacility },
+              { label: 'To', value: (t) => t.toFacility },
+              { label: 'Transfer date', value: (t) => dayKey(t.transferDate) },
+              { label: 'Status', value: (t) => t.status },
+            ]}
+          />
+          <Link to="/transfers/request" className="ui-button ui-button--primary">Request a transfer</Link>
+        </div>
       </header>
 
       <section className="ui-card">
         {loading ? (
-          <p className="ui-empty">Loading…</p>
+          <LoadingRows />
         ) : error ? (
           <Alert tone="error">{error}</Alert>
         ) : transfers.length === 0 ? (
@@ -49,16 +62,16 @@ const AllTransferHistory = () => {
               <tbody>
                 {transfers.map((t) => (
                   <tr key={t._id}>
-                    <td>
+                    <td data-label="Prisoner">
                       {t.prisoner ? (
                         <Link to={`/warden/manage-transfers/prisoner/${t.prisoner._id}`}>{t.prisoner.name}</Link>
                       ) : (
                         'Deleted prisoner'
                       )}
                     </td>
-                    <td>{t.fromFacility} → {t.toFacility}</td>
-                    <td>{formatDay(t.transferDate)}</td>
-                    <td><Badge>{t.status}</Badge></td>
+                    <td data-label="From → To">{t.fromFacility} → {t.toFacility}</td>
+                    <td data-label="Transfer date">{formatDay(t.transferDate)}</td>
+                    <td data-label="Status"><Badge>{t.status}</Badge></td>
                   </tr>
                 ))}
               </tbody>

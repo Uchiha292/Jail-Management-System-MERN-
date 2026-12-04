@@ -3,43 +3,7 @@ const Warden = require('../models/Warden');
 const Jailer = require("../models/Jailer");
 const Visitor = require("../models/Visitor");
 const bcrypt = require('bcryptjs'); // Import bcryptjs
-const { signToken, ROLES } = require('../middleware/authMiddleware');
-
-// Login Warden
-const loginWarden = async (req, res) => {
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    return res.status(400).json({ message: "Email and password are required" });
-  }
-
-  try {
-    const warden = await Warden.findOne({ email });
-    if (!warden) {
-      return res.status(404).json({ message: "Warden not found" });
-    }
-
-    // Compare the provided password with the hashed password in the database
-    const isPasswordMatch = await bcrypt.compare(password, warden.password);
-    if (!isPasswordMatch) {
-      return res.status(401).json({ message: "Invalid credentials" });
-    }
-
-    const token = signToken(warden, ROLES.WARDEN);
-
-    res.status(200).json({
-      message: "Login successful",
-      token,
-      warden: {
-        id: warden._id,
-        name: warden.name,
-        email: warden.email,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
-  }
-};
+const { ROLES } = require('../middleware/authMiddleware');
 
 // Add Warden (Hash Password)
 const addWarden = async (req, res) => {
@@ -110,4 +74,4 @@ const getSetupStatus = async (req, res) => {
   }
 };
 
-module.exports = { loginWarden, addWarden, getSetupStatus };
+module.exports = { addWarden, getSetupStatus };

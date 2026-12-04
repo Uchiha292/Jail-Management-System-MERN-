@@ -16,6 +16,11 @@ const jailerSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  // Password reset (controllers/authController.js): the SHA-256 hash of the
+  // emailed token, and when it stops working. Never returned by queries
+  // unless asked for with .select("+passwordResetHash").
+  passwordResetHash: { type: String, select: false },
+  passwordResetExpires: { type: Date, select: false },
   isActive: {
     type: Boolean,
     default: true, // Active by default
@@ -26,6 +31,8 @@ const jailerSchema = new mongoose.Schema({
 jailerSchema.set("toJSON", {
   transform: (doc, ret) => {
     delete ret.password;
+    delete ret.passwordResetHash;
+    delete ret.passwordResetExpires;
     return ret;
   },
 });

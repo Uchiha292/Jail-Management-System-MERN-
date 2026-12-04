@@ -1,5 +1,6 @@
 // Shared building blocks for pages. Styles are in styles/ui.css.
 import { useEffect, useId, useRef } from 'react';
+import { downloadCsv } from '../lib/csv';
 
 // Page title, a line under it, and buttons on the right.
 export const PageHeader = ({ title, subtitle, children }) => (
@@ -97,4 +98,11 @@ export const BarCell = ({ value, max }) => (
     </span>
     <span className="ui-bar-value">{value}</span>
   </div>
+);
+
+// A button that saves rows as a CSV file. See lib/csv.js for `columns`.
+export const DownloadCsv = ({ name, rows, columns, label = 'Download CSV' }) => (
+  <button type="button" className="ui-button" disabled={rows.length === 0} onClick={() => downloadCsv(name, rows, columns)}>
+    {label}
+  </button>
 );

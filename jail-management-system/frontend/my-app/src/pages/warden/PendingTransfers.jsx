@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { approveTransfer, getPendingTransfers, rejectTransfer } from '../../api/transfers';
 import Alert from '../../components/Alert';
+import { useToast } from '../../components/Toasts';
 import { LoadingRows, PageHeader } from '../../components/ui';
 import { formatDay, relativeDay } from '../../lib/dates';
 
@@ -9,9 +10,7 @@ const PendingTransfers = () => {
   const [transfers, setTransfers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(null);
+  const toast = useToast();
 
   useEffect(() => {
     getPendingTransfers()
@@ -20,29 +19,27 @@ const PendingTransfers = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  // Approving or rejecting takes the transfer off this list. If another warden
-  // decided it first, the server answers 409: it is no longer pending either.
-  const decide = async (transfer, send, verb) => {
+  // Approving or rejecting takes the transfer off this list at once; the
+  // decision is sent unless undone. If another warden decided it first, the
+  // server answers 409: it is no longer pending either, so it stays off.
+  const decide = (transfer, send, verb) => {
     const name = transfer.prisoner?.name ?? 'this prisoner';
-    if (!window.confirm(`${verb === 'approve' ? 'Approve' : 'Reject'} the transfer of ${name} to ${transfer.toFacility}?`)) return;
-    setError('');
-    setNotice('');
-    setBusy(transfer._id);
-    const remove = () => setTransfers((current) => current.filter((t) => t._id !== transfer._id));
-    try {
-      await send(transfer._id);
-      remove();
-      setNotice(`${verb === 'approve' ? 'Approved' : 'Rejected'} the transfer of ${name}.`);
-    } catch (err) {
-      if (err.response?.status === 409) {
-        remove();
-        setNotice(err.response.data?.message);
-      } else {
-        setError(err.response?.data?.message || `Couldn't ${verb} the transfer.`);
-      }
-    } finally {
-      setBusy(null);
-    }
+    const index = transfers.findIndex((t) => t._id === transfer._id);
+    const putBack = () => setTransfers((current) => [...current.slice(0, index), transfer, ...current.slice(index)]);
+    setTransfers((current) => current.filter((t) => t._id !== transfer._id));
+    toast.later({
+      message: `${verb === 'approve' ? 'Approved' : 'Rejected'} the transfer of ${name} to ${transfer.toFacility}.`,
+      run: () => send(transfer._id),
+      undo: putBack,
+      failed: (err) => {
+        if (err.response?.status === 409) {
+          toast.show(err.response.data?.message || 'Another warden already decided this transfer.');
+          return false;
+        }
+        putBack();
+        return err.response?.data?.message || `Couldn't ${verb} the transfer.`;
+      },
+    });
   };
 
   return (
@@ -50,9 +47,6 @@ const PendingTransfers = () => {
       <PageHeader title="Pending transfers" subtitle="Transfers requested by staff, waiting for a warden's decision.">
         <Link to="/transfers/request" className="ui-button">Request a transfer</Link>
       </PageHeader>
-
-      <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
-      <Alert tone="success" onDismiss={() => setNotice('')}>{notice}</Alert>
 
       <section className="ui-card">
         {loading ? (
@@ -75,13 +69,13 @@ const PendingTransfers = () => {
               <tbody>
                 {transfers.map((t) => (
                   <tr key={t._id}>
-                    <td><strong>{t.prisoner?.name ?? 'Deleted prisoner'}</strong>{t.prisoner?.crime && <div className="ui-cell-muted">{t.prisoner.crime}</div>}</td>
-                    <td>{t.fromFacility} → {t.toFacility}</td>
-                    <td>{formatDay(t.transferDate)}<div className="ui-cell-muted">{relativeDay(t.transferDate)}</div></td>
+                    <td data-label="Prisoner"><strong>{t.prisoner?.name ?? 'Deleted prisoner'}</strong>{t.prisoner?.crime && <div className="ui-cell-muted">{t.prisoner.crime}</div>}</td>
+                    <td data-label="From → To">{t.fromFacility} → {t.toFacility}</td>
+                    <td data-label="Transfer date">{formatDay(t.transferDate)}<div className="ui-cell-muted">{relativeDay(t.transferDate)}</div></td>
                     <td>
                       <div className="ui-cell-actions">
-                        <button type="button" className="ui-button ui-button--small ui-button--primary" disabled={busy === t._id} onClick={() => decide(t, approveTransfer, 'approve')}>Approve</button>
-                        <button type="button" className="ui-button ui-button--small ui-button--danger" disabled={busy === t._id} onClick={() => decide(t, rejectTransfer, 'reject')}>Reject</button>
+                        <button type="button" className="ui-button ui-button--small ui-button--primary" onClick={() => decide(t, approveTransfer, 'approve')}>Approve</button>
+                        <button type="button" className="ui-button ui-button--small ui-button--danger" onClick={() => decide(t, rejectTransfer, 'reject')}>Reject</button>
                       </div>
                     </td>
                   </tr>

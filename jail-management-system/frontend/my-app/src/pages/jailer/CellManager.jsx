@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { addCell, addPrisonerToCell, deleteCell, getCells, removePrisonerFromCell } from '../../api/cells';
 import { getPrisoners } from '../../api/prisoners';
 import Alert from '../../components/Alert';
+import { useToast } from '../../components/Toasts';
 import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
 
 const byCellNo = (a, b) => String(a.cellNo).localeCompare(String(b.cellNo), undefined, { numeric: true });
@@ -14,6 +15,7 @@ const CellManager = () => {
   // A failed action (e.g. "Cell A-1 is full") shows above the cells, which stay usable.
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(null); // id of the cell an action is running on
+  const toast = useToast();
 
   const [adding, setAdding] = useState(false);
   const [formData, setFormData] = useState({ cellNo: '', capacity: '' });
@@ -38,6 +40,8 @@ const CellManager = () => {
     setError('');
     setBusy(cellId);
     try {
+      // Send removals still waiting for Undo first, so the reload below shows them.
+      await toast.flush();
       await action();
       // Reload everything: a prisoner added here may have left another cell.
       await reload();
@@ -57,15 +61,45 @@ const CellManager = () => {
     }, "Couldn't add the prisoner to this cell.");
   };
 
-  const handleRemovePrisoner = (cell, prisoner) => {
-    if (!window.confirm(`Take ${prisoner.name} out of cell ${cell.cellNo}?`)) return;
-    run(cell._id, () => removePrisonerFromCell(cell._id, prisoner._id), "Couldn't remove the prisoner.");
+  // Removing a prisoner or deleting a cell shows at once and is sent to the
+  // server unless undone. If the server refuses, reload to show how things are.
+  const later = ({ message, apply, putBack, send, failMessage }) => {
+    setError('');
+    apply();
+    toast.later({
+      message,
+      run: async () => {
+        await send();
+        await reload();
+      },
+      undo: putBack,
+      failed: (err) => {
+        reload().catch(() => {});
+        return err.response?.data?.message || failMessage;
+      },
+    });
   };
 
-  const handleDeleteCell = (cell) => {
-    if (!window.confirm(`Delete cell ${cell.cellNo}?`)) return;
-    run(cell._id, () => deleteCell(cell._id), "Couldn't delete the cell.");
-  };
+  const changeOccupants = (cellId, change) =>
+    setCells((current) => current.map((c) => (c._id === cellId ? { ...c, prisoners: change(c.prisoners ?? []) } : c)));
+
+  const handleRemovePrisoner = (cell, prisoner) =>
+    later({
+      message: `Took ${prisoner.name} out of cell ${cell.cellNo}.`,
+      apply: () => changeOccupants(cell._id, (list) => list.filter((p) => p._id !== prisoner._id)),
+      putBack: () => changeOccupants(cell._id, (list) => [...list, prisoner]),
+      send: () => removePrisonerFromCell(cell._id, prisoner._id),
+      failMessage: "Couldn't remove the prisoner.",
+    });
+
+  const handleDeleteCell = (cell) =>
+    later({
+      message: `Deleted cell ${cell.cellNo}.`,
+      apply: () => setCells((current) => current.filter((c) => c._id !== cell._id)),
+      putBack: () => setCells((current) => [...current, cell]),
+      send: () => deleteCell(cell._id),
+      failMessage: "Couldn't delete the cell.",
+    });
 
   const handleCreate = async (e) => {
     e.preventDefault();

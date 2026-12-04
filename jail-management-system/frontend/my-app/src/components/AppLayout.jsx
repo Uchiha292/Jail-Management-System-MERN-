@@ -1,15 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { clearAuth, getAuth } from '../lib/auth';
+import { clearAuth, getAuth, HOME_BY_ROLE } from '../lib/auth';
 import { NAVIGATION, ROLE_LABEL } from './navigation';
+import { useToast } from './Toasts';
 import logo from '../assets/logo.jpeg';
 import '../styles/AppLayout.css';
-
-const HOME_BY_ROLE = {
-  visitor: '/home',
-  jailer: '/jailer/home',
-  warden: '/warden/home',
-};
 
 // The frame around every logged-in page: a sidebar with the role's menu and
 // the user's name and logout, and the page itself on the right. On narrow
@@ -22,6 +17,7 @@ const AppLayout = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const toast = useToast();
 
   // Close the mobile menu after moving to another page.
   useEffect(() => {
@@ -35,7 +31,9 @@ const AppLayout = () => {
     return <Outlet />;
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Send any change still waiting for its Undo to run out while the user is logged in.
+    await toast.flush();
     clearAuth();
     navigate('/');
   };

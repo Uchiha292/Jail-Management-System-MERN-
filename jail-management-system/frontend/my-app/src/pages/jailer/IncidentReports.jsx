@@ -3,7 +3,8 @@ import { addIncident, deleteIncident, getIncidents, updateIncident } from '../..
 import { getPrisoners } from '../../api/prisoners';
 import Alert from '../../components/Alert';
 import PrisonerPicker from '../../components/PrisonerPicker';
-import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { useToast } from '../../components/Toasts';
+import { Badge, Dialog, DownloadCsv, Field, LoadingRows, PageHeader } from '../../components/ui';
 import { formatEventDay } from '../../lib/dates';
 
 const EMPTY = { prisoner: '', description: '', severity: '' };
@@ -16,6 +17,7 @@ const IncidentReports = () => {
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [severity, setSeverity] = useState('All');
+  const toast = useToast();
 
   // The dialog: null = closed, { incident: null } = adding, { incident } = editing
   const [form, setForm] = useState(null);
@@ -68,15 +70,20 @@ const IncidentReports = () => {
     }
   };
 
-  const handleDelete = async (incident) => {
-    if (!window.confirm('Delete this incident report? This cannot be undone.')) return;
+  // Gone from the list at once; deleted on the server unless undone.
+  const handleDelete = (incident) => {
     setError('');
-    try {
-      await deleteIncident(incident._id);
-      setIncidents((current) => current.filter((i) => i._id !== incident._id));
-    } catch (err) {
-      setError(err.response?.data?.message || "Couldn't delete the incident.");
-    }
+    const putBack = () => setIncidents((current) => [...current, incident]);
+    setIncidents((current) => current.filter((i) => i._id !== incident._id));
+    toast.later({
+      message: `Deleted the incident involving ${incident.prisoner?.name ?? 'a deleted prisoner'}.`,
+      run: () => deleteIncident(incident._id),
+      undo: putBack,
+      failed: (err) => {
+        putBack();
+        return err.response?.data?.message || "Couldn't delete the incident.";
+      },
+    });
   };
 
   const newestFirst = [...incidents].sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -86,6 +93,17 @@ const IncidentReports = () => {
   return (
     <div className="ui-page ui-page--wide">
       <PageHeader title="Incidents" subtitle="Incidents involving prisoners, newest first.">
+        <DownloadCsv
+          name="incidents"
+          label={severity === 'All' ? 'Download CSV' : `Download ${severity.toLowerCase()} as CSV`}
+          rows={shown}
+          columns={[
+            { label: 'Date', value: (i) => new Date(i.date).toLocaleString() },
+            { label: 'Prisoner', value: (i) => i.prisoner?.name ?? 'Deleted prisoner' },
+            { label: 'What happened', value: (i) => i.description },
+            { label: 'Severity', value: (i) => i.severity },
+          ]}
+        />
         <button type="button" className="ui-button ui-button--primary" onClick={() => openForm(null)}>Report an incident</button>
       </PageHeader>
 
@@ -123,10 +141,10 @@ const IncidentReports = () => {
               <tbody>
                 {shown.map((incident) => (
                   <tr key={incident._id}>
-                    <td className="ui-cell-muted" style={{ whiteSpace: 'nowrap' }}>{formatEventDay(incident.date)}</td>
-                    <td><strong>{incident.prisoner?.name ?? 'Deleted prisoner'}</strong></td>
-                    <td>{incident.description}</td>
-                    <td><Badge>{incident.severity}</Badge></td>
+                    <td data-label="Date" className="ui-cell-muted" style={{ whiteSpace: 'nowrap' }}>{formatEventDay(incident.date)}</td>
+                    <td data-label="Prisoner"><strong>{incident.prisoner?.name ?? 'Deleted prisoner'}</strong></td>
+                    <td data-label="What happened">{incident.description}</td>
+                    <td data-label="Severity"><Badge>{incident.severity}</Badge></td>
                     <td>
                       <div className="ui-cell-actions">
                         <button type="button" className="ui-button ui-button--small" onClick={() => openForm(incident)}>Edit</button>

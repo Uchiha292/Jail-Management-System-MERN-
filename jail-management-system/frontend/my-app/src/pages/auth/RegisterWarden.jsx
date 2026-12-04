@@ -70,7 +70,7 @@ const RegisterWarden = () => {
       // First-time setup: the new warden now logs in. A warden adding a
       // colleague stays on this page, still logged in as themselves.
       if (!isWarden) {
-        navigate('/login/warden');
+        navigate('/login');
       }
     } catch (error) {
       console.error("Warden registration error:", error);
@@ -126,7 +126,7 @@ const RegisterWarden = () => {
         subtitle="Warden accounts are created by an existing warden, from Add warden in the app."
         back={{ to: '/', label: 'Home' }}
       >
-        <Link to="/login/warden" className="ui-button ui-button--primary" style={{ width: '100%' }}>Go to warden login</Link>
+        <Link to="/login" className="ui-button ui-button--primary" style={{ width: '100%' }}>Go to log in</Link>
       </AuthLayout>
     );
   }
@@ -136,7 +136,7 @@ const RegisterWarden = () => {
       title="Create the first warden"
       subtitle="First-time setup. This account can then add jailers and other wardens."
       back={{ to: '/register', label: 'Back' }}
-      footer={<>Already set up? <Link to="/login/warden">Log in</Link></>}
+      footer={<>Already set up? <Link to="/login">Log in</Link></>}
     >
       <Alert tone="error">{errorMessage}</Alert>
       <Alert tone="success">{successMessage}</Alert>

@@ -14,6 +14,7 @@ const wardenRoutes = require('./routes/wardenRoutes');
 const cellRoutes = require("./routes/cellRoutes");
 const incidentReportRoutes = require("./routes/incidentReportRoutes");
 const visitationReviewRoutes = require("./routes/visitationReviewRoutes");
+const authRoutes = require("./routes/authRoutes");
 
 dotenv.config(); // Load environment variables
 
@@ -55,6 +56,7 @@ if (!process.env.GOOGLE_CLIENT_ID) {
 }
 
 // Define your other routes
+app.use("/api/auth", authRoutes); // login for every role, password reset
 app.use("/api/visitors", visitorRoutes); // Existing visitor routes
 app.use("/api/visitation-request", visitationRequestRoutes); // New route for visitation requests
 app.use("/api/guidelines", guidelineRoutes); // New route for guidelines
