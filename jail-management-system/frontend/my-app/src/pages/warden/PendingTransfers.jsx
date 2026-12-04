@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { getPendingTransfers, approveTransfer, rejectTransfer } from '../../api/transfers';
-import BackButton from '../../components/BackButton';
 import '../../styles/PendingTransfers.css';
 
 const PendingTransfers = () => {
@@ -48,7 +47,6 @@ const PendingTransfers = () => {
 
   return (
     <div className="pending-transfers-container">
-      <BackButton />
       <h2>Pending Transfers</h2>
       {transfers.length === 0 ? (
         <p>No pending transfers found</p>

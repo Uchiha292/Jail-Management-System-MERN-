@@ -76,15 +76,19 @@ const RegisterWarden = () => {
     }
   };
 
+  // A logged-in warden sees this page inside the app frame, without the
+  // full-screen gradient of the logged-out setup page.
+  const pageClass = isWarden ? 'register-page register-page--in-app' : 'register-page';
+
   if (canRegister === null) {
-    return <div className="register-page"><div className="register-box">Loading...</div></div>;
+    return <div className={pageClass}><div className="register-box">Loading...</div></div>;
   }
 
   if (!canRegister) {
     return (
-      <div className="register-page">
+      <div className={pageClass}>
         <div className="register-box">
-          <BackButton />
+          {!isWarden && <BackButton />}
           <h2 className="register-title">Warden Registration</h2>
           <p className="error-message">
             Warden accounts can only be created by an existing warden. Please log in as a warden and use &quot;Add Warden&quot;.
@@ -98,9 +102,9 @@ const RegisterWarden = () => {
   }
 
   return (
-    <div className="register-page">
+    <div className={pageClass}>
       <div className="register-box">
-        <BackButton />
+        {!isWarden && <BackButton />}
         <h2 className="register-title">{isWarden ? 'Add Warden' : 'Create the First Warden'}</h2>
         {errorMessage && <p className="error-message">{errorMessage}</p>}
         {successMessage && <p className="success-message">{successMessage}</p>}

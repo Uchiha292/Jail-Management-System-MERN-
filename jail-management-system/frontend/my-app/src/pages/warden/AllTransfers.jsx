@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { getTransferHistory } from '../../api/transfers';
-import BackButton from '../../components/BackButton';
 import '../../styles/AllTransfers.css';
 
 const AllTransferHistory = () => {
@@ -28,7 +27,6 @@ const AllTransferHistory = () => {
 
   return (
     <div className="transfer-history-container">
-      <BackButton />
       <h2>All Transfer History</h2>
       {transfers.length === 0 ? (
         <p>No transfer history found.</p>

@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { clearAuth } from '../../lib/auth';
 import '../../styles/HomePage.css';
 
 const VisitorHomePage = () => {
@@ -33,11 +32,6 @@ const VisitorHomePage = () => {
             <Link className="btn" to="/guidelines">Read Guidelines</Link>
           </div>
 
-          <div className="card logout-card">
-            <h2>Logout</h2>
-            <p>Securely log out of the system when you&apos;re done.</p>
-            <Link className="btn" to="/" onClick={clearAuth}>Logout</Link>
-          </div>
         </div>
       </main>
     </div>

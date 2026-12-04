@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { addGuideline, updateGuideline } from '../../api/guidelines';
-import BackButton from '../../components/BackButton';
 import '../../styles/ManageGuidelines.css';
 
 const ManageGuidelines = () => {
@@ -48,7 +47,6 @@ const ManageGuidelines = () => {
 
   return (
     <div className="manage-guidelines-container">
-      <BackButton />
       <h2>Manage Guidelines</h2>
 
       {/* Add Guideline Form */}

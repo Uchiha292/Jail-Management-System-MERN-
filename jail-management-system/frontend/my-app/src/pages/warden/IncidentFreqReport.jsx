@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { getIncidentFrequencyReport } from '../../api/reports';
-import BackButton from '../../components/BackButton';
 import '../../styles/IncidentFreqReport.css';
 
 const IncidentFreqReport = () => {
@@ -29,7 +28,6 @@ const IncidentFreqReport = () => {
 
   return (
     <div className="incident-frequency-report-container">
-      <BackButton />
       <h2>Incident Frequency Report</h2>
       {reportData.length === 0 ? (
         <p>No incidents found.</p>

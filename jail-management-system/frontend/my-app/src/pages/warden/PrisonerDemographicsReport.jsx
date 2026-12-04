@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { getPrisonerDemographicsReport } from '../../api/reports';
-import BackButton from '../../components/BackButton';
 import '../../styles/PrisonerDemographicsReport.css';
 
 const PrisonerDemographicsReport = () => {
@@ -27,7 +26,6 @@ const PrisonerDemographicsReport = () => {
 
   return (
     <div className="prisoner-demographics-container">
-      <BackButton />
       <h2 className="demographics-title">Prisoner Demographics</h2>
       {demographics.length === 0 ? (
         <p className="no-data-text">No data found</p>

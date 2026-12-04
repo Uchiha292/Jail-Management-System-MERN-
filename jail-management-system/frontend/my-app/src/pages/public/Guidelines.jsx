@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getGuidelines } from '../../api/guidelines';
 import BackButton from '../../components/BackButton';
+import { getAuth } from '../../lib/auth';
 import '../../styles/GuidelinesPage.css';
 
 const GuidelinesPage = () => {
@@ -32,7 +33,8 @@ const GuidelinesPage = () => {
 
   return (
     <div className="guidelines-page">
-      <BackButton />
+      {/* Logged-in users have the sidebar instead */}
+      {!getAuth().token && <BackButton />}
       <h1>Visitor Guidelines</h1>
       {guidelines.length === 0 ? (
         <p>No guidelines available at the moment.</p>

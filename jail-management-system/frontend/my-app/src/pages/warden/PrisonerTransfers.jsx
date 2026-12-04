@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { getPrisonerTransferHistory } from '../../api/transfers';
-import BackButton from '../../components/BackButton'; 
 import '../../styles/PrisonerTransfers.css'; 
 
 const PrisonerTransfers = () => {
@@ -42,7 +41,6 @@ const PrisonerTransfers = () => {
 
   return (
     <div className="transfer-history-container">
-      <BackButton />
       <h2>{searchedId ? `Transfer History for Prisoner ${searchedId}` : "Search a Prisoner's Transfer History"}</h2>
       
       {/* Search Bar */}
