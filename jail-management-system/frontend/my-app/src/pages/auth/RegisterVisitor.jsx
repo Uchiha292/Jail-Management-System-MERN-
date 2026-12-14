@@ -6,6 +6,7 @@ import { setAuth } from '../../lib/auth';
 import Alert from '../../components/Alert';
 import AuthLayout from '../../components/AuthLayout';
 import { Field } from '../../components/ui';
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '../../lib/passwords';
 
 // Google sign-in shows only when a client ID is configured (frontend .env).
 // It must be the same ID as GOOGLE_CLIENT_ID in backend/.env.
@@ -138,7 +139,7 @@ const RegisterVisitor = () => {
         {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
         {field('contact', 'Phone number', { type: 'tel', autoComplete: 'tel' })}
         {field('cnic', 'CNIC', { placeholder: '35202-1234567-1' }, 'Your national ID card number. Staff check it when you arrive.')}
-        {field('password', 'Password', { type: 'password', autoComplete: 'new-password' })}
+        {field('password', 'Password', { type: 'password', autoComplete: 'new-password', minLength: MIN_PASSWORD_LENGTH }, PASSWORD_HINT)}
         {field('confirmPassword', 'Confirm password', { type: 'password', autoComplete: 'new-password' })}
         <button type="submit" className="ui-button ui-button--primary" disabled={submitting}>
           {submitting ? 'Creating account…' : 'Create account'}

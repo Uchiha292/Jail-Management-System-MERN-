@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const Jailer = require("../models/Jailer");
+const { passwordProblem } = require("../services/passwordRules");
 
 
 const addJailer = async (req, res) => {
@@ -8,6 +9,9 @@ const addJailer = async (req, res) => {
   if (!name || !email || !password) {
     return res.status(400).json({ message: "All fields are required" });
   }
+
+  const weak = passwordProblem(password, { email });
+  if (weak) return res.status(400).json({ message: weak });
 
   try {
     const existingJailer = await Jailer.findOne({ email });
@@ -37,6 +41,12 @@ const updateJailer = async (req, res) => {
   const updates = {};
   if (name) updates.name = name;
   if (email) updates.email = email;
+
+  // A blank password keeps the current one; a new one must follow the rules.
+  if (password) {
+    const weak = passwordProblem(password, { email });
+    if (weak) return res.status(400).json({ message: weak });
+  }
 
   try {
     if (password) updates.password = await bcrypt.hash(password, 10);

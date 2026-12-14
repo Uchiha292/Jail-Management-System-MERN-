@@ -5,6 +5,7 @@ import Alert from '../../components/Alert';
 import AuthLayout from '../../components/AuthLayout';
 import { Field, PageHeader } from '../../components/ui';
 import { getAuth } from '../../lib/auth';
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '../../lib/passwords';
 
 const RegisterWarden = () => {
   const [formData, setFormData] = useState({
@@ -89,8 +90,8 @@ const RegisterWarden = () => {
       <Field id="warden-email" label="Email">
         <input id="warden-email" type="email" name="email" autoComplete="off" className="ui-input" value={formData.email} onChange={handleChange} required />
       </Field>
-      <Field id="warden-password" label="Password">
-        <input id="warden-password" type="password" name="password" autoComplete="new-password" className="ui-input" value={formData.password} onChange={handleChange} required />
+      <Field id="warden-password" label="Password" hint={PASSWORD_HINT}>
+        <input id="warden-password" type="password" name="password" autoComplete="new-password" className="ui-input" value={formData.password} onChange={handleChange} minLength={MIN_PASSWORD_LENGTH} required />
       </Field>
       <Field id="warden-confirm" label="Confirm password">
         <input id="warden-confirm" type="password" name="confirmPassword" autoComplete="new-password" className="ui-input" value={formData.confirmPassword} onChange={handleChange} required />

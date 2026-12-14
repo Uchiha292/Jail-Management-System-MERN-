@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Visitor = require("../models/Visitor");
 const bcrypt = require("bcryptjs"); // For password hashing
 const { signToken, ROLES } = require("../middleware/authMiddleware");
+const { passwordProblem } = require("../services/passwordRules");
 
 // Register a new visitor
 const registerVisitor = async (req, res) => {
@@ -16,6 +17,9 @@ const registerVisitor = async (req, res) => {
   if (password !== confirmPassword) {
     return res.status(400).json({ message: "Passwords do not match" });
   }
+
+  const weak = passwordProblem(password, { email });
+  if (weak) return res.status(400).json({ message: weak });
 
   try {
     // Check for duplicate email

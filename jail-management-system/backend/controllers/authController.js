@@ -14,6 +14,7 @@ const Jailer = require("../models/Jailer");
 const Visitor = require("../models/Visitor");
 const { signToken, ROLES } = require("../middleware/authMiddleware");
 const { sendMail } = require("../services/mailer");
+const { passwordProblem } = require("../services/passwordRules");
 
 // Checked in this order; the order is also how roles are listed to the user.
 const ACCOUNT_TYPES = [
@@ -167,6 +168,8 @@ const resetPassword = async (req, res) => {
   if (typeof token !== "string" || !token || typeof password !== "string" || !password) {
     return res.status(400).json({ message: "A reset link and a new password are required." });
   }
+  const weak = passwordProblem(password);
+  if (weak) return res.status(400).json({ message: weak });
 
   try {
     const valid = { passwordResetHash: hashToken(token), passwordResetExpires: { $gt: new Date() } };
