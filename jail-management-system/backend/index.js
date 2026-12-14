@@ -33,6 +33,15 @@ connectDB(); // Connect to the database
 
 const app = express();
 
+// Behind a proxy or load balancer (Render, Heroku, nginx...) every request
+// arrives from the proxy's address. TRUST_PROXY tells Express how many proxies
+// to look past, so the rate limits on login and password reset
+// (middleware/rateLimits.js) count each visitor separately. Usually 1.
+if (process.env.TRUST_PROXY) {
+  const hops = Number(process.env.TRUST_PROXY);
+  app.set("trust proxy", Number.isNaN(hops) ? process.env.TRUST_PROXY : hops);
+}
+
 // Middleware
 // Frontend address(es) allowed to call the API: CORS_ORIGIN in .env, comma-separated
 // for several (e.g. "https://jms.example.com,http://localhost:5173").
