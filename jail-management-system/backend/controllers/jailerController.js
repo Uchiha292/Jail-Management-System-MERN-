@@ -51,7 +51,9 @@ const updateJailer = async (req, res) => {
   try {
     if (password) updates.password = await bcrypt.hash(password, 10);
 
-    const updatedJailer = await Jailer.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
+    // A new password also logs the jailer out everywhere (see sessionVersion).
+    const change = { $set: updates, ...(password ? { $inc: { sessionVersion: 1 } } : {}) };
+    const updatedJailer = await Jailer.findByIdAndUpdate(id, change, { new: true, runValidators: true });
     if (!updatedJailer) {
       return res.status(404).json({ message: "Jailer not found" });
     }

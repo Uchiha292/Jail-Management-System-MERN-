@@ -21,6 +21,10 @@ const jailerSchema = new mongoose.Schema({
   // unless asked for with .select("+passwordResetHash").
   passwordResetHash: { type: String, select: false },
   passwordResetExpires: { type: Date, select: false },
+  // Goes up by one whenever the password changes. Login tokens carry the
+  // number they were issued with (middleware/authMiddleware.js), so a change
+  // ends every session that started before it.
+  sessionVersion: { type: Number, default: 0 },
   isActive: {
     type: Boolean,
     default: true, // Active by default
@@ -33,6 +37,7 @@ jailerSchema.set("toJSON", {
     delete ret.password;
     delete ret.passwordResetHash;
     delete ret.passwordResetExpires;
+    delete ret.sessionVersion;
     return ret;
   },
 });

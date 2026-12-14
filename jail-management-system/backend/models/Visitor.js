@@ -27,6 +27,10 @@ const visitorSchema = new mongoose.Schema(
     // unless asked for with .select("+passwordResetHash").
     passwordResetHash: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
+    // Goes up by one whenever the password changes. Login tokens carry the
+    // number they were issued with (middleware/authMiddleware.js), so a change
+    // ends every session that started before it.
+    sessionVersion: { type: Number, default: 0 },
     cnic: {
       type: String,
       required: true,
@@ -42,6 +46,7 @@ visitorSchema.set("toJSON", {
     delete ret.password;
     delete ret.passwordResetHash;
     delete ret.passwordResetExpires;
+    delete ret.sessionVersion;
     return ret;
   },
 });

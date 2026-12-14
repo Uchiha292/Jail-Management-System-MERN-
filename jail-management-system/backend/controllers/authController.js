@@ -161,8 +161,9 @@ const forgotPassword = async (req, res) => {
 };
 
 // POST /api/auth/reset-password { token, password }
-// Sets the new password on every account the token was issued to, then
-// clears the token so the link works only once.
+// Sets the new password on every account the token was issued to, clears
+// the token so the link works only once, and ends every session those
+// accounts had open (someone who knew the old password is logged out too).
 const resetPassword = async (req, res) => {
   const { token, password } = req.body;
   if (typeof token !== "string" || !token || typeof password !== "string" || !password) {
@@ -176,7 +177,11 @@ const resetPassword = async (req, res) => {
     const hashed = await bcrypt.hash(password, 10);
     const results = await Promise.all(
       ACCOUNT_TYPES.map(({ Model }) =>
-        Model.updateMany(valid, { $set: { password: hashed }, $unset: { passwordResetHash: 1, passwordResetExpires: 1 } })
+        Model.updateMany(valid, {
+          $set: { password: hashed },
+          $unset: { passwordResetHash: 1, passwordResetExpires: 1 },
+          $inc: { sessionVersion: 1 }, // logs out every device still signed in
+        })
       )
     );
     const changed = results.reduce((sum, r) => sum + r.modifiedCount, 0);

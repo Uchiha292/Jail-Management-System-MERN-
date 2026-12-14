@@ -27,9 +27,12 @@ const Login = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [submitting, setSubmitting] = useState(false);
   const [roles, setRoles] = useState(null); // set when the server asks which account to use
-  // Set when lib/auth.js logged the user out because the account was deactivated.
+  // Set when lib/auth.js logged the user out, to say why.
   const [errorMessage, setErrorMessage] = useState(
-    searchParams.get('reason') === 'deactivated' ? 'Your account has been deactivated. Contact a warden.' : ''
+    {
+      deactivated: 'Your account has been deactivated. Contact a warden.',
+      'password-changed': 'Your password was changed, so you were logged out. Log in with the new password.',
+    }[searchParams.get('reason')] ?? ''
   );
 
   // Already logged in: nothing to do here.

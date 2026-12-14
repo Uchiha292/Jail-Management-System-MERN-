@@ -13,15 +13,17 @@ const MODEL_BY_ROLE = {
 };
 
 // Signs a login token. Every token carries the user's role so routes can
-// tell a visitor from a jailer or warden.
+// tell a visitor from a jailer or warden, and the account's sessionVersion:
+// changing the password raises it, which ends the sessions started before.
 const signToken = (user, role) =>
-  jwt.sign({ id: user._id, email: user.email, role }, process.env.JWT_SECRET, {
+  jwt.sign({ id: user._id, email: user.email, role, sv: user.sessionVersion ?? 0 }, process.env.JWT_SECRET, {
     expiresIn: "1h",
   });
 
 // Verifies "Authorization: Bearer <token>" and sets req.user = { id, email, role }.
-// The account must still exist, and a deactivated jailer is rejected even if
-// their token has not expired yet. Both answer 401, because the token no longer
+// The account must still exist, its password must not have changed since the
+// token was issued, and a deactivated jailer is rejected even if their token
+// has not expired yet. Both answer 401, because the token no longer
 // signs anyone in: the frontend logs out on 401 (a 403 would leave the jailer
 // on a page where every request fails until the token expires).
 const authenticate = async (req, res, next) => {
@@ -44,9 +46,13 @@ const authenticate = async (req, res, next) => {
   }
 
   try {
-    const account = await Model.findById(decoded.id).select("_id isActive");
+    const account = await Model.findById(decoded.id).select("_id isActive sessionVersion");
     if (!account) {
       return res.status(401).json({ message: "Account no longer exists" });
+    }
+    // Tokens from before this field existed carry no number: they count as 0.
+    if ((decoded.sv ?? 0) !== (account.sessionVersion ?? 0)) {
+      return res.status(401).json({ message: "Your password was changed. Log in again.", code: "SESSION_ENDED" });
     }
     if (decoded.role === ROLES.JAILER && !account.isActive) {
       return res.status(401).json({ message: "Account is deactivated", code: "ACCOUNT_DEACTIVATED" });
