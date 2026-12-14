@@ -106,6 +106,8 @@ Generate `JWT_SECRET` with `node -e "console.log(require('crypto').randomBytes(3
 
 Everyone logs in at `/login` with email and password; the server finds whether the account is a warden, jailer or visitor (an email with several kinds of account is asked which to use). "Forgot password?" emails a link that works once, for 30 minutes. Without `SMTP_HOST`, the backend prints that email, link included, to its console instead of sending it, which is enough for local development.
 
+New passwords (sign-up, adding a jailer or warden, reset) need at least 8 characters, and common passwords or the email address itself are refused; see `backend/services/passwordRules.js`. Older, shorter passwords still log in until they are changed.
+
 Login, password reset and sign-up are rate limited per address: for example 10 wrong passwords for one email in 15 minutes, or 3 reset emails to one address per hour, after which the API answers 429 with how long to wait. The counts live in the server's memory, so a restart clears them. When the API runs behind a proxy, set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's address and one person's typos lock out everyone.
 
 Google sign-in is optional. It lets a visitor who already has an account sign in with a Google account that uses the same email; it cannot create an account, because registration needs a CNIC and contact number. To turn it on, create an OAuth client ID of type "Web application" in Google Cloud Console, add `http://localhost:5173` (and your deployed frontend address) to its authorised JavaScript origins, and set the same ID as `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/my-app/.env`. Leave both empty to run without it.

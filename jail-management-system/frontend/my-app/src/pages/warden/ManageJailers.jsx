@@ -3,6 +3,7 @@ import { addJailer, changeJailerStatus, getJailers, updateJailer } from '../../a
 import Alert from '../../components/Alert';
 import { useToast } from '../../components/Toasts';
 import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '../../lib/passwords';
 
 const message = (err, fallback) => err.response?.data?.message || fallback;
 
@@ -153,7 +154,7 @@ const ManageJailers = () => {
           <Field id="jailer-email" label="Email" hint="They log in with this address.">
             <input id="jailer-email" type="email" className="ui-input" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} required />
           </Field>
-          <Field id="jailer-password" label={editing ? 'New password' : 'Password'} hint={editing ? 'Leave blank to keep the current password.' : undefined}>
+          <Field id="jailer-password" label={editing ? 'New password' : 'Password'} hint={editing ? `Leave blank to keep the current password. ${PASSWORD_HINT}` : PASSWORD_HINT}>
             <input
               id="jailer-password"
               type="password"
@@ -161,6 +162,7 @@ const ManageJailers = () => {
               className="ui-input"
               value={formData.password}
               onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              minLength={MIN_PASSWORD_LENGTH}
               required={!editing}
             />
           </Field>

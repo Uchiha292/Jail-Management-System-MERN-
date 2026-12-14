@@ -4,6 +4,7 @@ const Jailer = require("../models/Jailer");
 const Visitor = require("../models/Visitor");
 const bcrypt = require('bcryptjs'); // Import bcryptjs
 const { ROLES } = require('../middleware/authMiddleware');
+const { passwordProblem } = require('../services/passwordRules');
 
 // Add Warden (Hash Password)
 const addWarden = async (req, res) => {
@@ -12,6 +13,9 @@ const addWarden = async (req, res) => {
   if (!name || !email || !password) { // Check if password is provided
     return res.status(400).json({ message: "All fields (name, email, password) are required" });
   }
+
+  const weak = passwordProblem(password, { email });
+  if (weak) return res.status(400).json({ message: weak });
 
   try {
     // Only an existing warden may add another warden. The one exception is

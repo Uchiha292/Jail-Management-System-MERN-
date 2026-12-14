@@ -4,6 +4,7 @@ import { resetPassword } from '../../api/auth';
 import Alert from '../../components/Alert';
 import AuthLayout from '../../components/AuthLayout';
 import { Field } from '../../components/ui';
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '../../lib/passwords';
 
 // Opened from the emailed link (/reset-password?token=…): choose a new password.
 const ResetPassword = () => {
@@ -58,8 +59,8 @@ const ResetPassword = () => {
         </p>
       )}
       <form onSubmit={handleSubmit}>
-        <Field id="reset-password" label="New password">
-          <input id="reset-password" type="password" autoComplete="new-password" className="ui-input" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
+        <Field id="reset-password" label="New password" hint={PASSWORD_HINT}>
+          <input id="reset-password" type="password" autoComplete="new-password" className="ui-input" value={password} onChange={(e) => setPassword(e.target.value)} minLength={MIN_PASSWORD_LENGTH} required autoFocus />
         </Field>
         <Field id="reset-confirm" label="Confirm new password">
           <input id="reset-confirm" type="password" autoComplete="new-password" className="ui-input" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
