@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   backend:
-    name: Backend - route files load
+    name: Backend - route files load, unit and e2e tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -24,6 +24,19 @@ jobs:
           cache-dependency-path: jail-management-system/backend/package-lock.json
       - run: npm ci
       - run: npm run check:routes
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        run: npm run test:unit
+      - name: Cache the MongoDB binary for the e2e tests
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('jail-management-system/backend/package-lock.json') }}
+      - name: E2E tests
+        # Real HTTP requests to the whole API, against an in-memory MongoDB
+        # (mongodb-memory-server), not a real database.
+        if: ${{ !cancelled() }}
+        run: npm run test:e2e
 
   frontend:
     name: Frontend - lint and build
