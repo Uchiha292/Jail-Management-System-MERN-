@@ -68,9 +68,9 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
 
 ## Frontend Setup
 
-1.  Navigate to the `frontend/my-app` directory:
+1.  Navigate to the `frontend` directory:
     ```bash
-    cd jail-management-system/frontend/my-app
+    cd jail-management-system/frontend
     ```
 2.  Install frontend dependencies:
     ```bash
@@ -99,4 +99,4 @@ SESSION_SECRET=<random 64-char hex>
 
 Generate random secrets with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI`, `JWT_SECRET` or `SESSION_SECRET` is missing. The `GOOGLE_*` values are optional: leave `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` empty to run without Google sign-in.
 
-The frontend talks to `http://localhost:5000` by default. To use another backend address, copy `frontend/my-app/.env.example` to `frontend/my-app/.env` and set `VITE_API_URL` (then restart `npm run dev` or rebuild). If the frontend itself is served from a different address, add it to the backend's `CORS_ORIGIN`.
+The frontend talks to `http://localhost:5000` by default. To use another backend address, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL` (then restart `npm run dev` or rebuild). If the frontend itself is served from a different address, add it to the backend's `CORS_ORIGIN`.
