@@ -5,10 +5,12 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "jest",
     "check:routes": "node scripts/check-routes.js",
     "fix:data": "node scripts/fix-data.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "test:unit": "jest --selectProjects unit",
+    "test:e2e": "jest --selectProjects e2e"
   },
   "keywords": [],
   "author": "",
@@ -25,7 +27,10 @@
     "nodemailer": "^10.6.3"
   },
   "devDependencies": {
-    "nodemon": "^3.1.7"
+    "jest": "^30.5.2",
+    "mongodb-memory-server": "^12.0.0",
+    "nodemon": "^3.1.7",
+    "supertest": "^7.3.2"
   },
   "description": ""
 }

@@ -70,6 +70,13 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
     npm run seed
     ```
     It lists the accounts it creates; they all use the password `Password123!`. If the database already has data it changes nothing. `npm run seed -- --reset` deletes all existing data first.
+6.  Optional: run the backend tests (CI runs them on every pull request):
+    ```bash
+    npm test            # both kinds
+    npm run test:unit   # single modules (password rules, auth middleware, cell assignment, mailer, models), no database
+    npm run test:e2e    # real HTTP requests to the whole API
+    ```
+    The e2e tests run against a throwaway in-memory MongoDB, never the one in `.env`, and need no `.env`. The first run downloads a MongoDB binary (about 100 MB) and caches it.
 
 ## Frontend Setup
 

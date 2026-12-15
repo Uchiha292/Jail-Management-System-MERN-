@@ -1,0 +1,138 @@
+// Visits: a visitor books one for themselves, staff approve or deny it once.
+const Prisoner = require("../../models/Prisoner");
+const VisitationRequest = require("../../models/VisitationRequest");
+const { api, createJailer, createVisitor, dayFromToday } = require("./helpers");
+
+let visitor;
+let jailer;
+let prisoner;
+beforeEach(async () => {
+  [visitor, jailer] = await Promise.all([createVisitor(), createJailer()]);
+  prisoner = await Prisoner.create({ name: "John Doe", age: 30, crime: "Theft", sentenceDuration: "2 years", cellNumber: "A1" });
+});
+
+const book = (fields = {}, who = visitor) =>
+  api()
+    .post("/api/visitation-request/request")
+    .set(who.auth)
+    .send({ prisonerId: prisoner._id, visitDate: dayFromToday(3), ...fields });
+
+const review = (decision, id) =>
+  api().put(`/api/visitation-requests/${decision}`).set(jailer.auth).send({ VisitationRequestID: id });
+
+test("a visitor books a visit for themselves, whatever the body says", async () => {
+  const someoneElse = await createVisitor();
+
+  const res = await book({ visitorId: someoneElse.account._id });
+
+  expect(res.status).toBe(201);
+  expect(res.body.request).toMatchObject({ status: "Pending", visitorId: String(visitor.account._id) });
+});
+
+test("today counts as a valid visit date", async () => {
+  expect((await book({ visitDate: dayFromToday(0) })).status).toBe(201);
+});
+
+test.each([
+  ["a date in the past", { visitDate: dayFromToday(-1) }, 400],
+  ["an invalid date", { visitDate: "someday" }, 400],
+  ["no date", { visitDate: undefined }, 400],
+  ["a malformed prisoner ID", { prisonerId: "nope" }, 400],
+  ["an unknown prisoner", { prisonerId: "64b7f0c2a1b2c3d4e5f60718" }, 404],
+])("refuses %s", async (_, fields, status) => {
+  expect((await book(fields)).status).toBe(status);
+  expect(await VisitationRequest.countDocuments()).toBe(0);
+});
+
+describe("visit history", () => {
+  test("a visitor sees their own visits, newest first, with the prisoner's name", async () => {
+    await book({ visitDate: dayFromToday(1) });
+    await book({ visitDate: dayFromToday(5) });
+
+    const res = await api().get(`/api/visitation-request/history/${visitor.account.email}`).set(visitor.auth);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(2);
+    expect(res.body[0].visitDate > res.body[1].visitDate).toBe(true);
+    expect(res.body[0].prisonerId).toMatchObject({ name: "John Doe", crime: "Theft" });
+  });
+
+  test("a visitor cannot see someone else's history; staff can", async () => {
+    const other = await createVisitor();
+    await book({}, other);
+    const path = `/api/visitation-request/history/${other.account.email}`;
+
+    expect((await api().get(path).set(visitor.auth)).status).toBe(403);
+    expect((await api().get(path).set(jailer.auth)).body).toHaveLength(1);
+    expect((await api().get("/api/visitation-request/history/nobody@test.com").set(jailer.auth)).status).toBe(404);
+  });
+});
+
+describe("staff review", () => {
+  test("the queue shows the visitor's and the prisoner's details", async () => {
+    await book();
+    const res = await api().get("/api/visitation-requests").set(jailer.auth);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].visitorId).toMatchObject({ name: visitor.account.name, email: visitor.account.email });
+    expect(res.body[0].prisonerId).toMatchObject({ name: "John Doe", cellNumber: "A1" });
+    expect(res.body[0].visitorId).not.toHaveProperty("password");
+  });
+
+  test("a request is approved once and cannot then be denied", async () => {
+    const id = (await book()).body.request._id;
+
+    const approved = await review("approve", id);
+    expect(approved.status).toBe(200);
+    expect(approved.body.GivenCell.status).toBe("Approved");
+
+    const denied = await review("deny", id);
+    expect(denied.status).toBe(409);
+    expect(denied.body.request.status).toBe("Approved");
+  });
+
+  test("two staff deciding at once: only the first decision counts", async () => {
+    const id = (await book()).body.request._id;
+
+    const results = await Promise.all([review("approve", id), review("deny", id)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const final = (await VisitationRequest.findById(id)).status;
+    expect(results.find((r) => r.status === 200).body.GivenCell.status).toBe(final);
+  });
+
+  test("a visit whose date has passed can be denied but not approved", async () => {
+    const old = await VisitationRequest.create({
+      visitorId: visitor.account._id,
+      prisonerId: prisoner._id,
+      visitDate: new Date(dayFromToday(-2)),
+    });
+
+    const approve = await review("approve", old._id);
+    expect(approve.status).toBe(409);
+    expect(approve.body.message).toMatch(/date has passed/);
+
+    expect((await review("deny", old._id)).status).toBe(200);
+  });
+
+  test("deciding a malformed or unknown request answers 400 or 404", async () => {
+    expect((await review("approve", "nope")).status).toBe(400);
+    expect((await review("deny", "64b7f0c2a1b2c3d4e5f60718")).status).toBe(404);
+  });
+
+  test("requests can also be read, decided and deleted by ID", async () => {
+    const id = (await book()).body.request._id;
+    const base = `/api/visitation-request/requests`;
+
+    expect((await api().get(base).set(jailer.auth)).body).toHaveLength(1);
+    expect((await api().get(`${base}/${id}`).set(jailer.auth)).body.status).toBe("Pending");
+
+    expect((await api().put(`${base}/${id}`).set(jailer.auth).send({ status: "Maybe" })).status).toBe(400);
+    expect((await api().put(`${base}/${id}`).set(jailer.auth).send({ status: "Denied" })).body.request.status).toBe("Denied");
+    expect((await api().put(`${base}/${id}`).set(jailer.auth).send({ status: "Approved" })).status).toBe(409);
+
+    expect((await api().delete(`${base}/${id}`).set(jailer.auth)).status).toBe(200);
+    expect((await api().get(`${base}/${id}`).set(jailer.auth)).status).toBe(404);
+    expect((await api().delete(`${base}/${id}`).set(jailer.auth)).status).toBe(404);
+    expect((await api().get(`${base}/nope`).set(jailer.auth)).status).toBe(400);
+  });
+});
