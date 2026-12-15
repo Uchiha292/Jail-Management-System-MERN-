@@ -100,8 +100,8 @@ describe("sign-up", () => {
   const form = (i) => ({
     name: `Visitor ${i}`,
     email: `v${i}@test.com`,
-    contact: `0300000000${i}`,
-    cnic: `cnic-${i}`,
+    contact: `0300${String(i).padStart(7, "0")}`,
+    cnic: `35202${String(i).padStart(8, "0")}`,
     password: "a long password",
     confirmPassword: "a long password",
   });

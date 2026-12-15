@@ -1,5 +1,6 @@
 // Visiting guidelines, incident reports, and the warden's reports built from them.
 const Prisoner = require("../../models/Prisoner");
+const Incident = require("../../models/Incident");
 const { api, createWarden, createJailer } = require("./helpers");
 
 describe("guidelines", () => {
@@ -66,6 +67,57 @@ describe("incidents", () => {
   test("need a known prisoner", async () => {
     const res = await api().post("/api/incidents/add").set(auth).send({ prisoner: "64b7f0c2a1b2c3d4e5f60718", description: "x", severity: "Low" });
     expect(res.status).toBe(404);
+  });
+
+  const report = (fields = {}, who = auth) =>
+    api().post("/api/incidents/add").set(who).send({ prisoner: prisoner._id, description: "Fight in the yard", severity: "High", ...fields });
+
+  test.each([
+    ["a malformed prisoner ID", { prisoner: "x" }],
+    ["no description", { description: "" }],
+    ["an unknown severity", { severity: "Critical" }],
+    ["a severity in the wrong case", { severity: "high" }],
+  ])("refuse %s with 400", async (_, fields) => {
+    expect((await report(fields)).status).toBe(400);
+  });
+
+  test("record who reported them, and only that person may change them", async () => {
+    const created = await report();
+    expect(created.body.reportedBy.name).toMatch(/^Jailer /);
+    const id = created.body._id;
+
+    const { auth: otherJailer } = await createJailer();
+    const { auth: warden } = await createWarden();
+    for (const who of [otherJailer, warden]) {
+      const edit = await api().put(`/api/incidents/${id}`).set(who).send({ severity: "Low" });
+      expect(edit.status).toBe(403);
+      expect((await api().delete(`/api/incidents/${id}`).set(who)).status).toBe(403);
+    }
+    expect((await api().put(`/api/incidents/${id}`).set(auth).send({ severity: "Low" })).body.severity).toBe("Low");
+  });
+
+  test("an incident with no recorded reporter can be changed by a warden only", async () => {
+    const old = await Incident.create({ prisoner: prisoner._id, description: "Old record", severity: "Low" });
+    const { auth: warden } = await createWarden();
+
+    expect((await api().put(`/api/incidents/${old._id}`).set(auth).send({ severity: "High" })).status).toBe(403);
+    expect((await api().put(`/api/incidents/${old._id}`).set(warden).send({ severity: "High" })).status).toBe(200);
+  });
+
+  test("updates check the prisoner and the severity, and change nothing else", async () => {
+    const id = (await report()).body._id;
+    const edit = (body) => api().put(`/api/incidents/${id}`).set(auth).send(body);
+
+    expect((await edit({ prisoner: "64b7f0c2a1b2c3d4e5f60718" })).status).toBe(404);
+    expect((await edit({ prisoner: "x" })).status).toBe(400);
+    expect((await edit({ severity: "Bad" })).status).toBe(400);
+    expect((await api().put("/api/incidents/x").set(auth).send({ severity: "Low" })).status).toBe(400);
+
+    const { account: someoneElse } = await createJailer();
+    await edit({ reportedBy: someoneElse._id, description: "Updated" });
+    const saved = await Incident.findById(id);
+    expect(saved.description).toBe("Updated");
+    expect(String(saved.reportedBy)).not.toBe(String(someoneElse._id));
   });
 });
 

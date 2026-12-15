@@ -86,12 +86,14 @@ const seed = async () => {
     { prisoner: byName["Bilal Ahmed"]._id, fromFacility: "Central Jail Lahore", toFacility: "Camp Jail Lahore", transferDate: daysFromNow(-10), status: "Approved", decisionDate: daysFromNow(-12) },
   ]);
 
+  // Who reported each incident: only they may edit or delete it.
+  const by = (account, model = "Jailer") => ({ reportedBy: account._id, reporterModel: model });
   await Incident.create([
-    { prisoner: byName["Faisal Iqbal"]._id, description: "Fight with another inmate in the yard.", severity: "High", date: daysFromNow(-20) },
-    { prisoner: byName["Faisal Iqbal"]._id, description: "Refused to return to cell after recreation.", severity: "Medium", date: daysFromNow(-5) },
-    { prisoner: byName["Usman Tariq"]._id, description: "Contraband found during cell inspection.", severity: "Medium", date: daysFromNow(-15) },
-    { prisoner: byName["Zeeshan Ali"]._id, description: "Damaged cell property.", severity: "Low", date: daysFromNow(-8) },
-    { prisoner: byName["Tahir Mahmood"]._id, description: "Threatened a guard during meal service.", severity: "High", date: daysFromNow(-2) },
+    { prisoner: byName["Faisal Iqbal"]._id, description: "Fight with another inmate in the yard.", severity: "High", date: daysFromNow(-20), ...by(jailers[0]) },
+    { prisoner: byName["Faisal Iqbal"]._id, description: "Refused to return to cell after recreation.", severity: "Medium", date: daysFromNow(-5), ...by(jailers[1]) },
+    { prisoner: byName["Usman Tariq"]._id, description: "Contraband found during cell inspection.", severity: "Medium", date: daysFromNow(-15), ...by(jailers[0]) },
+    { prisoner: byName["Zeeshan Ali"]._id, description: "Damaged cell property.", severity: "Low", date: daysFromNow(-8), ...by(jailers[1]) },
+    { prisoner: byName["Tahir Mahmood"]._id, description: "Threatened a guard during meal service.", severity: "High", date: daysFromNow(-2), ...by(warden, "Warden") },
   ]);
 
   await VisitationRequest.create([

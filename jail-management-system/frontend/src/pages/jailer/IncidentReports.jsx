@@ -5,10 +5,22 @@ import Alert from '../../components/Alert';
 import PrisonerPicker from '../../components/PrisonerPicker';
 import { useToast } from '../../components/Toasts';
 import { Badge, Dialog, DownloadCsv, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { getAuth } from '../../lib/auth';
 import { formatEventDay } from '../../lib/dates';
 
 const EMPTY = { prisoner: '', description: '', severity: '' };
 const SEVERITIES = ['High', 'Medium', 'Low'];
+const MODEL_BY_ROLE = { jailer: 'Jailer', warden: 'Warden' };
+
+// Only the person who reported an incident may edit or delete it; one with
+// no recorded reporter (older records), only a warden. The server checks too.
+const mayChange = (incident, { role, user }) => {
+  const reporter = incident.reportedBy;
+  if (!reporter) return role === 'warden';
+  return (reporter._id ?? reporter) === user?.id && incident.reporterModel === MODEL_BY_ROLE[role];
+};
+
+const reporterName = (incident) => incident.reportedBy?.name ?? 'Not recorded';
 
 const IncidentReports = () => {
   const [incidents, setIncidents] = useState([]);
@@ -25,6 +37,7 @@ const IncidentReports = () => {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const editing = form?.incident ?? null;
+  const me = getAuth();
 
   useEffect(() => {
     Promise.all([getIncidents(), getPrisoners()])
@@ -92,7 +105,7 @@ const IncidentReports = () => {
 
   return (
     <div className="ui-page ui-page--wide">
-      <PageHeader title="Incidents" subtitle="Incidents involving prisoners, newest first.">
+      <PageHeader title="Incidents" subtitle="Incidents involving prisoners, newest first. Only the person who reported an incident can edit or delete it.">
         <DownloadCsv
           name="incidents"
           label={severity === 'All' ? 'Download CSV' : `Download ${severity.toLowerCase()} as CSV`}
@@ -102,6 +115,7 @@ const IncidentReports = () => {
             { label: 'Prisoner', value: (i) => i.prisoner?.name ?? 'Deleted prisoner' },
             { label: 'What happened', value: (i) => i.description },
             { label: 'Severity', value: (i) => i.severity },
+            { label: 'Reported by', value: reporterName },
           ]}
         />
         <button type="button" className="ui-button ui-button--primary" onClick={() => openForm(null)}>Report an incident</button>
@@ -135,6 +149,7 @@ const IncidentReports = () => {
                   <th>Prisoner</th>
                   <th>What happened</th>
                   <th>Severity</th>
+                  <th>Reported by</th>
                   <th className="ui-th-actions"><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
@@ -145,11 +160,14 @@ const IncidentReports = () => {
                     <td data-label="Prisoner"><strong>{incident.prisoner?.name ?? 'Deleted prisoner'}</strong></td>
                     <td data-label="What happened">{incident.description}</td>
                     <td data-label="Severity"><Badge>{incident.severity}</Badge></td>
+                    <td data-label="Reported by" className="ui-cell-muted">{reporterName(incident)}</td>
                     <td>
-                      <div className="ui-cell-actions">
-                        <button type="button" className="ui-button ui-button--small" onClick={() => openForm(incident)}>Edit</button>
-                        <button type="button" className="ui-button ui-button--small ui-button--danger" onClick={() => handleDelete(incident)}>Delete</button>
-                      </div>
+                      {mayChange(incident, me) && (
+                        <div className="ui-cell-actions">
+                          <button type="button" className="ui-button ui-button--small" onClick={() => openForm(incident)}>Edit</button>
+                          <button type="button" className="ui-button ui-button--small ui-button--danger" onClick={() => handleDelete(incident)}>Delete</button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -4,7 +4,7 @@ import { lookupPrisoners } from '../../api/prisoners';
 import { getVisitHistory, requestVisit } from '../../api/visitationRequests';
 import Alert from '../../components/Alert';
 import { getAuth } from '../../lib/auth';
-import { formatDay, todayKey } from '../../lib/dates';
+import { formatDay, todayUtcKey } from '../../lib/dates';
 
 // The end of an ID, to tell apart two prisoners with the same name.
 const shortId = (id) => id.slice(-6).toUpperCase();
@@ -194,11 +194,12 @@ function VisitationRequest() {
             id="visit-date"
             type="date"
             className="ui-input"
-            min={todayKey()}
+            min={todayUtcKey()}
             value={visitDate}
             onChange={(e) => setVisitDate(e.target.value)}
             required
           />
+          <p className="ui-hint">Visit days follow UTC: the earliest you can choose is today in UTC.</p>
         </div>
         <div className="ui-actions" style={{ marginTop: 0 }}>
           <button type="submit" className="ui-button ui-button--primary" disabled={saving || !prisoner}>

@@ -1,6 +1,7 @@
 const Transfer = require("../models/Transfer");
 const mongoose = require("mongoose");
 const Prisoner = require("../models/Prisoner");
+const VisitationRequest = require("../models/VisitationRequest");
 
 const { TransferTransitionError } = Transfer;
 
@@ -109,7 +110,18 @@ const decideTransfer = (status, successMessage, errorMessage) => async (req, res
 
   try {
     const transfer = await Transfer.decide(transferId, status);
-    res.status(200).json({ message: successMessage, transfer });
+
+    // The prisoner is gone from the transfer day on: pending visits from that
+    // day are denied (approving them is refused too, see the visit controller).
+    let visitsDenied = 0;
+    if (status === "Approved") {
+      const { modifiedCount } = await VisitationRequest.updateMany(
+        { prisonerId: transfer.prisoner, status: "Pending", visitDate: { $gte: VisitationRequest.startOfDay(transfer.transferDate) } },
+        { status: "Denied" }
+      );
+      visitsDenied = modifiedCount;
+    }
+    res.status(200).json({ message: successMessage, transfer, visitsDenied });
   } catch (error) {
     if (error instanceof TransferTransitionError) {
       return res.status(error.status).json({ message: error.message, transfer: error.transfer });

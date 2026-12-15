@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addCell, addPrisonerToCell, deleteCell, getCells, removePrisonerFromCell } from '../../api/cells';
+import { addCell, addPrisonerToCell, deleteCell, getCells, removePrisonerFromCell, updateCellCapacity } from '../../api/cells';
 import { getPrisoners } from '../../api/prisoners';
 import Alert from '../../components/Alert';
 import { useToast } from '../../components/Toasts';
@@ -21,6 +21,11 @@ const CellManager = () => {
   const [formData, setFormData] = useState({ cellNo: '', capacity: '' });
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Changing a cell's number of places: the cell, and the number typed
+  const [resizing, setResizing] = useState(null);
+  const [newCapacity, setNewCapacity] = useState('');
+  const [resizeError, setResizeError] = useState('');
 
   // The prisoner picked in each cell's "add" dropdown, by cell ID
   const [selected, setSelected] = useState({});
@@ -111,6 +116,27 @@ const CellManager = () => {
       setAdding(false);
     } catch (err) {
       setFormError(err.response?.data?.message || "Couldn't add the cell."); // e.g. "Cell A-1 already exists"
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openResize = (cell) => {
+    setResizeError('');
+    setNewCapacity(String(cell.capacity));
+    setResizing(cell);
+  };
+
+  const handleResize = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setResizeError('');
+    try {
+      const updated = await updateCellCapacity(resizing._id, Number(newCapacity));
+      setCells((current) => current.map((c) => (c._id === updated._id ? updated : c)));
+      setResizing(null);
+    } catch (err) {
+      setResizeError(err.response?.data?.message || "Couldn't change the number of places."); // e.g. "cannot go below 2"
     } finally {
       setSaving(false);
     }
@@ -213,6 +239,14 @@ const CellManager = () => {
                 <footer className="cell-card-footer">
                   <button
                     type="button"
+                    className="ui-link-button"
+                    onClick={() => openResize(cell)}
+                    disabled={busy === cell._id}
+                  >
+                    Change places
+                  </button>
+                  <button
+                    type="button"
                     className="ui-link-button ui-link-button--danger"
                     onClick={() => handleDeleteCell(cell)}
                     disabled={busy === cell._id}
@@ -225,6 +259,32 @@ const CellManager = () => {
           })}
         </div>
       )}
+
+      <Dialog open={!!resizing} title={`Places in cell ${resizing?.cellNo ?? ''}`} onClose={() => setResizing(null)}>
+        <form onSubmit={handleResize}>
+          <Alert tone="error" onDismiss={() => setResizeError('')}>{resizeError}</Alert>
+          <Field
+            id="cell-new-capacity"
+            label="Places"
+            hint={resizing?.prisoners?.length ? `It holds ${resizing.prisoners.length} now, so at least ${resizing.prisoners.length}.` : null}
+          >
+            <input
+              id="cell-new-capacity"
+              type="number"
+              min={Math.max(1, resizing?.prisoners?.length ?? 0)}
+              step="1"
+              className="ui-input"
+              value={newCapacity}
+              onChange={(e) => setNewCapacity(e.target.value)}
+              required
+            />
+          </Field>
+          <div className="ui-actions">
+            <button type="submit" className="ui-button ui-button--primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+            <button type="button" className="ui-button" onClick={() => setResizing(null)}>Cancel</button>
+          </div>
+        </form>
+      </Dialog>
 
       <Dialog open={adding} title="Add a cell" onClose={() => setAdding(false)}>
         <form onSubmit={handleCreate}>

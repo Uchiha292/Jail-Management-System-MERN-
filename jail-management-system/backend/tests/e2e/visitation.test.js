@@ -1,7 +1,8 @@
 // Visits: a visitor books one for themselves, staff approve or deny it once.
 const Prisoner = require("../../models/Prisoner");
 const VisitationRequest = require("../../models/VisitationRequest");
-const { api, createJailer, createVisitor, dayFromToday } = require("./helpers");
+const Transfer = require("../../models/Transfer");
+const { api, createJailer, createVisitor, createWarden, dayFromToday } = require("./helpers");
 
 let visitor;
 let jailer;
@@ -134,5 +135,94 @@ describe("staff review", () => {
     expect((await api().get(`${base}/${id}`).set(jailer.auth)).status).toBe(404);
     expect((await api().delete(`${base}/${id}`).set(jailer.auth)).status).toBe(404);
     expect((await api().get(`${base}/nope`).set(jailer.auth)).status).toBe(400);
+  });
+});
+
+describe("one request per visitor, prisoner and day", () => {
+  test("a second request for the same day is refused, at any time of day", async () => {
+    expect((await book({ visitDate: dayFromToday(3) })).status).toBe(201);
+    const again = await book({ visitDate: `${dayFromToday(3)}T15:30:00Z` });
+    expect(again.status).toBe(409);
+    expect(again.body.message).toMatch(/already requested/);
+
+    // Another day, or another visitor, is fine
+    expect((await book({ visitDate: dayFromToday(4) })).status).toBe(201);
+    expect((await book({}, await createVisitor())).status).toBe(201);
+  });
+
+  test("two identical requests sent at once: only one is saved", async () => {
+    const statuses = (await Promise.all([book(), book(), book()])).map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 409, 409]);
+    expect(await VisitationRequest.countDocuments()).toBe(1);
+  });
+
+  test("an approved request blocks a new one; a denied one does not", async () => {
+    const first = (await book()).body.request._id;
+    await review("approve", first);
+    expect((await book()).status).toBe(409);
+
+    const other = (await book({ visitDate: dayFromToday(6) })).body.request._id;
+    await review("deny", other);
+    expect((await book({ visitDate: dayFromToday(6) })).status).toBe(201);
+  });
+
+  test("visit days are stored as midnight UTC", async () => {
+    const res = await book({ visitDate: `${dayFromToday(2)}T22:15:00Z` });
+    expect(res.body.request.visitDate).toBe(`${dayFromToday(2)}T00:00:00.000Z`);
+  });
+});
+
+describe("history by email", () => {
+  test("ignores letter case", async () => {
+    await book();
+    const res = await api().get(`/api/visitation-request/history/${visitor.account.email.toUpperCase()}`).set(visitor.auth);
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+  });
+});
+
+describe("after an approved transfer", () => {
+  const approveTransfer = async (days) => {
+    const warden = await createWarden();
+    const transfer = await Transfer.create({ prisoner: prisoner._id, fromFacility: "A", toFacility: "B", transferDate: dayFromToday(days) });
+    return api().put(`/api/transfer/unapproved-transfers/approve/${transfer._id}`).set(warden.auth);
+  };
+
+  test("visits from the transfer day on are refused; earlier ones are fine", async () => {
+    await approveTransfer(5);
+
+    expect((await book({ visitDate: dayFromToday(4) })).status).toBe(201);
+    const onTheDay = await book({ visitDate: dayFromToday(5) });
+    expect(onTheDay.status).toBe(409);
+    expect(onTheDay.body.message).toMatch(/transferred/);
+    expect((await book({ visitDate: dayFromToday(9) })).status).toBe(409);
+  });
+
+  test("approving it denies pending visits from that day on, and those cannot be approved", async () => {
+    const before = (await book({ visitDate: dayFromToday(2) })).body.request._id;
+    const after = (await book({ visitDate: dayFromToday(6) })).body.request._id;
+
+    const approved = await approveTransfer(5);
+    expect(approved.body.visitsDenied).toBe(1);
+
+    expect((await VisitationRequest.findById(before)).status).toBe("Pending");
+    expect((await VisitationRequest.findById(after)).status).toBe("Denied");
+    expect((await review("approve", before)).status).toBe(200);
+  });
+
+  test("a pending visit cannot be approved once a transfer before it is approved", async () => {
+    const visit = (await book({ visitDate: dayFromToday(6) })).body.request._id;
+    // Approved straight in the database, so the visit stays pending
+    await Transfer.create({ prisoner: prisoner._id, fromFacility: "A", toFacility: "B", transferDate: dayFromToday(5), status: "Approved" });
+
+    const res = await review("approve", visit);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/Deny this request instead/);
+    expect((await review("deny", visit)).status).toBe(200);
+  });
+
+  test("a rejected transfer blocks nothing", async () => {
+    await Transfer.create({ prisoner: prisoner._id, fromFacility: "A", toFacility: "B", transferDate: dayFromToday(1), status: "Rejected" });
+    expect((await book({ visitDate: dayFromToday(3) })).status).toBe(201);
   });
 });

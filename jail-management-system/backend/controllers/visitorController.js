@@ -3,41 +3,41 @@ const Visitor = require("../models/Visitor");
 const bcrypt = require("bcryptjs"); // For password hashing
 const { signToken, ROLES } = require("../middleware/authMiddleware");
 const { passwordProblem } = require("../services/passwordRules");
+const { readEmail, readCnic, readContact } = require("../services/validation");
 
 // Register a new visitor
+const DUPLICATE_FIELD = { email: "Email", cnic: "CNIC", contact: "Contact" };
+
 const registerVisitor = async (req, res) => {
-  const { name, email, contact, password, confirmPassword, cnic } = req.body;
+  const { name, password, confirmPassword } = req.body;
 
   // Validate required fields
-  if (!name || !email || !contact || !password || !confirmPassword || !cnic) {
+  if (!name || !req.body.email || !req.body.contact || !password || !confirmPassword || !req.body.cnic) {
     return res.status(400).json({ message: "All fields are required" });
   }
+
+  // Check formats, and store them one way so duplicates are caught however they were typed
+  const email = readEmail(req.body.email);
+  const cnic = readCnic(req.body.cnic);
+  const contact = readContact(req.body.contact);
+  const badFormat = email.problem || cnic.problem || contact.problem;
+  if (badFormat) return res.status(400).json({ message: badFormat });
 
   // Validate password match
   if (password !== confirmPassword) {
     return res.status(400).json({ message: "Passwords do not match" });
   }
 
-  const weak = passwordProblem(password, { email });
+  const weak = passwordProblem(password, { email: email.value });
   if (weak) return res.status(400).json({ message: weak });
 
   try {
-    // Check for duplicate email
-    const existingVisitor = await Visitor.findOne({ email });
-    if (existingVisitor) {
-      return res.status(400).json({ message: "Email already registered" });
-    }
-
-    // Check for duplicate CNIC
-    const existingCNIC = await Visitor.findOne({ cnic });
-    if (existingCNIC) {
-      return res.status(400).json({ message: "CNIC already registered" });
-    }
-
-    // Check for duplicate contact
-    const existingContact = await Visitor.findOne({ contact });
-    if (existingContact) {
-      return res.status(400).json({ message: "Contact already registered" });
+    // Check for duplicates, one field at a time so the message says which
+    for (const field of ["email", "cnic", "contact"]) {
+      const value = { email, cnic, contact }[field].value;
+      if (await Visitor.exists({ [field]: value })) {
+        return res.status(400).json({ message: `${DUPLICATE_FIELD[field]} already registered` });
+      }
     }
 
     // Hash the password
@@ -46,10 +46,10 @@ const registerVisitor = async (req, res) => {
     // Save the new visitor
     const visitor = new Visitor({
       name,
-      email,
-      contact,
+      email: email.value,
+      contact: contact.value,
       password: hashedPassword,
-      cnic,
+      cnic: cnic.value,
     });
     await visitor.save();
 
@@ -68,6 +68,11 @@ const registerVisitor = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.code === 11000) {
+      // The same details were registered by another request a moment ago
+      const field = Object.keys(error.keyPattern ?? {})[0];
+      return res.status(400).json({ message: `${DUPLICATE_FIELD[field] ?? "Account"} already registered` });
+    }
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };

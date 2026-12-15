@@ -19,6 +19,16 @@ const incidentSchema = new mongoose.Schema({
     enum: ["Low", "Medium", "High"],
     required: true,
   },
+  // Who reported it: only they may edit or delete it. Incidents reported
+  // before this was recorded have none; a warden may change those.
+  reportedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    refPath: "reporterModel",
+  },
+  reporterModel: {
+    type: String,
+    enum: ["Jailer", "Warden"],
+  },
 });
 
 module.exports = mongoose.model("Incident", incidentSchema);

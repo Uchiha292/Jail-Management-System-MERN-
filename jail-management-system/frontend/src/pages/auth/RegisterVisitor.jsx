@@ -137,8 +137,20 @@ const RegisterVisitor = () => {
       <form onSubmit={handleSubmit}>
         {field('name', 'Full name', { autoComplete: 'name' })}
         {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
-        {field('contact', 'Phone number', { type: 'tel', autoComplete: 'tel' })}
-        {field('cnic', 'CNIC', { placeholder: '35202-1234567-1' }, 'Your national ID card number. Staff check it when you arrive.')}
+        {/* The server checks these formats too (backend/services/validation.js) and has the final say. */}
+        {field('contact', 'Mobile number', {
+          type: 'tel',
+          autoComplete: 'tel',
+          placeholder: '0300-1234567',
+          pattern: '\\s*(\\+92|0092|0)[\\s\\-]*3[\\d\\s\\-]{9,12}\\s*',
+          title: 'A Pakistani mobile number, such as 0300-1234567 or +92 300 1234567',
+        }, 'A Pakistani mobile number, such as 0300-1234567.')}
+        {field('cnic', 'CNIC', {
+          placeholder: '35202-1234567-1',
+          inputMode: 'numeric',
+          pattern: '\\s*\\d{5}[\\s\\-]?\\d{7}[\\s\\-]?\\d\\s*',
+          title: '13 digits, such as 35202-1234567-1',
+        }, 'Your national ID card number: 13 digits. Staff check it when you arrive.')}
         {field('password', 'Password', { type: 'password', autoComplete: 'new-password', minLength: MIN_PASSWORD_LENGTH }, PASSWORD_HINT)}
         {field('confirmPassword', 'Confirm password', { type: 'password', autoComplete: 'new-password' })}
         <button type="submit" className="ui-button ui-button--primary" disabled={submitting}>

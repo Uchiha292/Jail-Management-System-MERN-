@@ -8,7 +8,8 @@ const prisonerSchema = new mongoose.Schema({
   age: {
     type: Number,
     required: true,
-    min: 0,
+    min: 0, // no upper limit
+    validate: { validator: Number.isInteger, message: "Age must be a whole number." },
   },
   crime: {
     type: String,

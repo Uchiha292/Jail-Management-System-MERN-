@@ -6,8 +6,7 @@ const FIRST_WARDEN_SLOT = 'first-warden';
 const wardenSchema = new mongoose.Schema({
   name: {
     type: String,
-    required: true,
-    unique: true,
+    required: true, // not unique: two wardens may share a name
   },
   email: {
     type: String,

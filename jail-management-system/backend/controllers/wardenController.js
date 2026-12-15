@@ -1,18 +1,21 @@
 // backend/controllers/wardenController.js
 const Warden = require('../models/Warden');
-const Jailer = require("../models/Jailer");
-const Visitor = require("../models/Visitor");
 const bcrypt = require('bcryptjs'); // Import bcryptjs
 const { ROLES } = require('../middleware/authMiddleware');
 const { passwordProblem } = require('../services/passwordRules');
+const { readEmail } = require('../services/validation');
 
 // Add Warden (Hash Password)
 const addWarden = async (req, res) => {
-  const { name, email, password } = req.body; // Get password from request body
+  const { name, password } = req.body;
 
-  if (!name || !email || !password) { // Check if password is provided
+  if (!name || !req.body.email || !password) { // Check if password is provided
     return res.status(400).json({ message: "All fields (name, email, password) are required" });
   }
+
+  const checkedEmail = readEmail(req.body.email);
+  if (checkedEmail.problem) return res.status(400).json({ message: checkedEmail.problem });
+  const email = checkedEmail.value;
 
   const weak = passwordProblem(password, { email });
   if (weak) return res.status(400).json({ message: weak });
@@ -25,11 +28,9 @@ const addWarden = async (req, res) => {
       return res.status(403).json({ message: "Only a warden can add another warden" });
     }
 
-    // Check if user already exists across different models
-    const warden = await Warden.findOne({ email });
-    const jailer = await Jailer.findOne({ email });
-    const visitor = await Visitor.findOne({ email });
-    if (warden || jailer || visitor) {
+    // Only other wardens count: the same email may also have a jailer or
+    // visitor account (login then asks which one to use).
+    if (await Warden.exists({ email })) {
       return res.status(400).json({ message: "Email already exists" });
     }
 
@@ -62,7 +63,7 @@ const addWarden = async (req, res) => {
       if (error.keyPattern?.setupSlot) {
         return res.status(403).json({ message: "The first warden has already been created. Log in as a warden to add another." });
       }
-      return res.status(400).json({ message: `A warden with this ${Object.keys(error.keyPattern ?? {})[0] ?? "name or email"} already exists` });
+      return res.status(400).json({ message: "Email already exists" });
     }
     res.status(500).json({ message: "Server error", error: error.message });
   }
