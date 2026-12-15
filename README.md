@@ -86,6 +86,10 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
     npm run dev
     ```
     The frontend should now be running on `http://localhost:5173`.
+4.  Optional: run the unit tests for the date, dashboard-figure and CSV helpers in `src/lib` (CI runs them on every pull request):
+    ```bash
+    npm test
+    ```
 
 ## Environment Variables
 

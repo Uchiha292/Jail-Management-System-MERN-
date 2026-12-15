@@ -41,7 +41,15 @@ jobs:
       - run: npm ci
       - name: Lint
         run: npm run lint
+      - name: Unit tests
+        # Run even if lint fails, so every result shows on the PR. The runner
+        # is on UTC, which hides time-zone bugs in the date helpers, so the
+        # tests run in the time zones furthest ahead of and behind UTC.
+        if: ${{ !cancelled() }}
+        run: |
+          TZ=Pacific/Kiritimati npm test
+          TZ=Pacific/Pago_Pago npm test
       - name: Build
-        # Run even if lint fails, so both results show on the PR.
+        # Run even if earlier steps fail, so every result shows on the PR.
         if: ${{ !cancelled() }}
         run: npm run build
