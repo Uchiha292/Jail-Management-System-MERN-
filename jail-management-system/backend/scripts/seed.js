@@ -35,18 +35,18 @@ const cells = [
 
 // cellNo is where each prisoner is placed; omitted means not yet assigned.
 const prisoners = [
-  { name: "Imran Qureshi", age: 34, crime: "Armed robbery", sentenceDuration: "8 years", cellNo: "A-101" },
-  { name: "Bilal Ahmed", age: 27, crime: "Burglary", sentenceDuration: "3 years", cellNo: "A-101" },
-  { name: "Kashif Mehmood", age: 45, crime: "Fraud", sentenceDuration: "5 years", cellNo: "A-102" },
-  { name: "Usman Tariq", age: 22, crime: "Drug possession", sentenceDuration: "2 years", cellNo: "A-103" },
-  { name: "Faisal Iqbal", age: 39, crime: "Assault", sentenceDuration: "4 years", cellNo: "A-103" },
-  { name: "Naveed Akhtar", age: 51, crime: "Embezzlement", sentenceDuration: "6 years", cellNo: "A-103" },
-  { name: "Hamid Raza", age: 30, crime: "Vehicle theft", sentenceDuration: "2 years", cellNo: "B-201" },
-  { name: "Zeeshan Ali", age: 25, crime: "Vandalism", sentenceDuration: "1 year", cellNo: "B-201" },
-  { name: "Saad Hussain", age: 36, crime: "Smuggling", sentenceDuration: "7 years", cellNo: "B-202" },
-  { name: "Tahir Mahmood", age: 58, crime: "Murder", sentenceDuration: "Life", cellNo: "C-301" },
-  { name: "Asif Javed", age: 29, crime: "Cybercrime", sentenceDuration: "3 years" },
-  { name: "Rizwan Shah", age: 41, crime: "Extortion", sentenceDuration: "5 years" },
+  { name: "Imran Qureshi", age: 34, crime: "Armed robbery", sentenceDuration: "8 years", cellNo: "A-101", admittedOn: daysFromNow(-400) },
+  { name: "Bilal Ahmed", age: 27, crime: "Burglary", sentenceDuration: "3 years", cellNo: "A-101", admittedOn: daysFromNow(-200) },
+  { name: "Kashif Mehmood", age: 45, crime: "Fraud", sentenceDuration: "5 years", cellNo: "A-102", admittedOn: daysFromNow(-700) },
+  { name: "Usman Tariq", age: 22, crime: "Drug possession", sentenceDuration: "2 years", cellNo: "A-103", admittedOn: daysFromNow(-100) },
+  { name: "Faisal Iqbal", age: 39, crime: "Assault", sentenceDuration: "4 years", cellNo: "A-103", admittedOn: daysFromNow(-300) },
+  { name: "Naveed Akhtar", age: 51, crime: "Embezzlement", sentenceDuration: "6 years", cellNo: "A-103", admittedOn: daysFromNow(-500) },
+  { name: "Hamid Raza", age: 30, crime: "Vehicle theft", sentenceDuration: "2 years", cellNo: "B-201", admittedOn: daysFromNow(-60) },
+  { name: "Zeeshan Ali", age: 25, crime: "Vandalism", sentenceDuration: "1 year", cellNo: "B-201", admittedOn: daysFromNow(-30) },
+  { name: "Saad Hussain", age: 36, crime: "Smuggling", sentenceDuration: "7 years", cellNo: "B-202", admittedOn: daysFromNow(-900) },
+  { name: "Tahir Mahmood", age: 58, crime: "Murder", sentenceDuration: "Life", cellNo: "C-301", admittedOn: daysFromNow(-1500) },
+  { name: "Asif Javed", age: 29, crime: "Cybercrime", sentenceDuration: "3 years", admittedOn: daysFromNow(-90) },
+  { name: "Rizwan Shah", age: 41, crime: "Extortion", sentenceDuration: "5 years", admittedOn: daysFromNow(-250) },
 ];
 
 const seed = async () => {
