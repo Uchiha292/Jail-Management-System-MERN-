@@ -2,9 +2,24 @@ const mongoose = require("mongoose");
 const VisitationRequest = require("../models/VisitationRequest");
 const Visitor = require("../models/Visitor");
 const Prisoner = require("../models/Prisoner");
+const Transfer = require("../models/Transfer");
 const { ROLES } = require("../middleware/authMiddleware");
 
-const { VISIT_STATUSES, VisitTransitionError, startOfToday } = VisitationRequest;
+const { VISIT_STATUSES, VisitTransitionError, startOfToday, startOfDay } = VisitationRequest;
+
+const DUPLICATE_VISIT = "You have already requested a visit to this prisoner on that day.";
+
+// "Mon, 5 Jan 2027", for messages about calendar days (kept in UTC).
+const dayText = (date) =>
+  new Date(date).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+// Why a visit to `prisonerId` on `day` cannot happen because of an approved
+// transfer (the prisoner leaves on or before that day), or null.
+const transferProblem = async (prisonerId, day) => {
+  const leavesOn = await Transfer.leavesOn(prisonerId);
+  if (!leavesOn || startOfDay(leavesOn) > day) return null;
+  return `This prisoner is transferred to another facility on ${dayText(leavesOn)}, so visits from that day cannot take place.`;
+};
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -25,10 +40,11 @@ const createRequest = async (req, res) => {
     return res.status(400).json({ message: "Invalid prisoner ID format." });
   }
 
-  const date = new Date(visitDate);
-  if (Number.isNaN(date.getTime())) {
+  if (Number.isNaN(new Date(visitDate).getTime())) {
     return res.status(400).json({ message: "Invalid visit date." });
   }
+  // Visits are booked by the day, in UTC: any time on a day is that day.
+  const date = startOfDay(visitDate);
   if (date < startOfToday()) {
     return res.status(400).json({ message: "The visit date cannot be in the past." });
   }
@@ -44,10 +60,19 @@ const createRequest = async (req, res) => {
       return res.status(404).json({ message: "Prisoner not found with the provided ID." });
     }
 
+    const transferred = await transferProblem(prisoner._id, date);
+    if (transferred) return res.status(409).json({ message: transferred });
+
+    // One request per visitor, prisoner and day, unless the earlier one was denied
+    const same = { visitorId: visitor._id, prisonerId: prisoner._id, visitDate: date, status: { $in: ["Pending", "Approved"] } };
+    if (await VisitationRequest.exists(same)) {
+      return res.status(409).json({ message: DUPLICATE_VISIT });
+    }
+
     const newRequest = new VisitationRequest({
       visitorId: visitor._id,
       prisonerId,
-      visitDate,
+      visitDate: date,
       status: "Pending",
     });
 
@@ -58,6 +83,10 @@ const createRequest = async (req, res) => {
       request: newRequest,
     });
   } catch (error) {
+    if (error.code === 11000) {
+      // The same request, sent twice at once: the database kept the first
+      return res.status(409).json({ message: DUPLICATE_VISIT });
+    }
     console.error("Error while creating visitation request:", error);
     res.status(500).json({
       message: "An error occurred while submitting the visitation request.",
@@ -69,13 +98,14 @@ const createRequest = async (req, res) => {
 // Visitation history by visitor email.
 // Visitors may only see their own history; staff may look up anyone's.
 const getHistoryByVisitorEmail = async (req, res) => {
-  const { visitorEmail } = req.params;
+  // Emails are stored in lower case: A@x.com and a@x.com are one visitor.
+  const visitorEmail = String(req.params.visitorEmail ?? "").trim().toLowerCase();
 
   if (!visitorEmail) {
     return res.status(400).json({ message: "Visitor email is required." });
   }
 
-  if (req.user.role === ROLES.VISITOR && req.user.email !== visitorEmail) {
+  if (req.user.role === ROLES.VISITOR && String(req.user.email).toLowerCase() !== visitorEmail) {
     return res.status(403).json({ message: "You can only view your own visitation history." });
   }
 
@@ -98,6 +128,17 @@ const getHistoryByVisitorEmail = async (req, res) => {
 // ---------------------------------------------------------------------------
 // Staff CRUD by ID (mounted at /api/visitation-request/requests)
 // ---------------------------------------------------------------------------
+
+// Decides request `id`. An approval is refused (409) when the prisoner is
+// transferred out on or before the visit day; a denial always goes through.
+const decideVisit = async (id, status) => {
+  if (status === "Approved") {
+    const request = await VisitationRequest.findById(id);
+    const transferred = request?.status === "Pending" && (await transferProblem(request.prisonerId, startOfDay(request.visitDate)));
+    if (transferred) throw new VisitTransitionError(409, `${transferred} Deny this request instead.`, request);
+  }
+  return VisitationRequest.decide(id, status);
+};
 
 // Sends the outcome of VisitationRequest.decide. On a 409 the body also
 // carries the request as it now stands, so the page can show its real status.
@@ -151,7 +192,7 @@ const updateRequestStatus = async (req, res) => {
 
   try {
     // Same rules as the review queue: only a Pending request can be decided.
-    const updatedRequest = await VisitationRequest.decide(id, status);
+    const updatedRequest = await decideVisit(id, status);
 
     res.status(200).json({
       message: "Visitation request updated successfully!",
@@ -211,7 +252,7 @@ const setStatusFromBody = (status, successMessage, errorMessage) => async (req, 
   }
 
   try {
-    const request = await VisitationRequest.decide(VisitationRequestID, status);
+    const request = await decideVisit(VisitationRequestID, status);
     res.status(200).json({ message: successMessage, GivenCell: request });
   } catch (error) {
     sendDecisionError(res, error, errorMessage);

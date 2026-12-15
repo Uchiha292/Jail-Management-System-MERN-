@@ -4,6 +4,7 @@ jest.mock("../../services/mailer", () => ({ sendMail: jest.fn().mockResolvedValu
 
 const { sendMail } = require("../../services/mailer");
 const Visitor = require("../../models/Visitor");
+const Jailer = require("../../models/Jailer");
 const { api, PASSWORD, createWarden, createJailer, createVisitor } = require("./helpers");
 
 const login = (body, path = "/api/auth/login") => api().post(path).send(body);
@@ -174,17 +175,41 @@ describe("password reset", () => {
     expect(sendMail).not.toHaveBeenCalled();
   });
 
-  test("resets every account that shares the email, with one email", async () => {
+  test("sends one email with a link per account; each link resets that account only", async () => {
     const { account: warden } = await createWarden();
     await createVisitor({ email: warden.email });
 
     await forgot(warden.email);
     expect(sendMail).toHaveBeenCalledTimes(1);
-    await reset(tokenFromEmail(), "brand new secret");
+    const { text } = sendMail.mock.calls.at(-1)[0];
+    const links = [...text.matchAll(/Your (\w+) account:\n\S+reset-password\?token=([0-9a-f]+)/g)].map((m) => [m[1], m[2]]);
+    expect(links.map(([role]) => role)).toEqual(["warden", "visitor"]);
 
-    const res = await login({ email: warden.email, password: "brand new secret" });
-    expect(res.status).toBe(409); // both accounts took the new password
-    expect(res.body.roles).toEqual(["warden", "visitor"]);
+    const [, visitorToken] = links.find(([role]) => role === "visitor");
+    expect((await reset(visitorToken, "brand new secret")).status).toBe(200);
+
+    // Only the visitor took the new password; the warden keeps the old one
+    const fresh = await login({ email: warden.email, password: "brand new secret" });
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.role).toBe("visitor");
+    expect((await login({ email: warden.email, password: PASSWORD })).body.role).toBe("warden");
+
+    // The warden's link still works
+    const [, wardenToken] = links.find(([role]) => role === "warden");
+    expect((await reset(wardenToken, "another new secret")).status).toBe(200);
+  });
+
+  test("sends a deactivated jailer no link, and refuses a link from before the deactivation", async () => {
+    const { account: jailer } = await createJailer();
+    await forgot(jailer.email);
+    const token = tokenFromEmail();
+
+    await Jailer.updateOne({ _id: jailer._id }, { isActive: false });
+    expect((await reset(token, "brand new secret")).status).toBe(400);
+
+    sendMail.mockClear();
+    expect((await forgot(jailer.email)).status).toBe(200); // the same answer as for anyone
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
   test("refuses a weak new password and keeps the link usable", async () => {

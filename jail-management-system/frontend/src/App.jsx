@@ -30,6 +30,7 @@ import RequestTransfer from './pages/staff/RequestTransfer';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/AppLayout';
 import { ToastProvider } from './components/Toasts';
+import SessionExpiredDialog from './components/SessionExpiredDialog';
 
 // Old prisoner-lookup addresses (…/history/<id>, and …/history/prisoner for
 // the empty search) now live under …/prisoner.
@@ -50,6 +51,8 @@ function App() {
     return (
         <Router>
             <ToastProvider>
+                {/* Asks for the password again when a login expires mid-session */}
+                <SessionExpiredDialog />
                 <Routes>
                     <Route path="/" element={<LandingPage />} />
 

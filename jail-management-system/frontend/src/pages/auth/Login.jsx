@@ -32,6 +32,7 @@ const Login = () => {
     {
       deactivated: 'Your account has been deactivated. Contact a warden.',
       'password-changed': 'Your password was changed, so you were logged out. Log in with the new password.',
+      'session-ended': 'You were logged out because your password or your access changed. Log in again.',
     }[searchParams.get('reason')] ?? ''
   );
 

@@ -13,6 +13,10 @@ export const todayKey = () => {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
 
+// "YYYY-MM-DD" of today in UTC: the calendar the jail books visits by. The
+// server refuses a visit dated before this day, wherever the visitor is.
+export const todayUtcKey = () => new Date().toISOString().slice(0, 10);
+
 // "Tue, 12 Dec 2026" for a stored calendar date.
 export const formatDay = (date) =>
   new Date(date).toLocaleDateString(undefined, {

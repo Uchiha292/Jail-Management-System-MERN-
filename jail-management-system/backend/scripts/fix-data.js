@@ -12,6 +12,12 @@
 //   4. Gives transfers saved with the old `approved` flag a `status`
 //      (approved -> Approved, otherwise Pending) and moves `approvalDate` to
 //      `decisionDate`. Until this runs, old transfers do not show as pending.
+//   5. Drops the unique index on warden names (two wardens may share a name).
+//   6. Writes cell numbers trimmed and in capital letters, as new cells are
+//      saved, along with each prisoner's copy of it.
+//   7. Reports ages and cell capacities that are not whole numbers, and a
+//      visitor's duplicate pending requests for one prisoner and day (the
+//      database refuses to build its index on them until one is decided).
 //
 // Anything it cannot decide on its own (two accounts that differ only by case,
 // a prisoner listed in two cells, an unknown status, two pending transfers for
@@ -145,6 +151,58 @@ const fixTransfers = async () => {
   }
 };
 
+const dropWardenNameIndex = async () => {
+  const indexes = await Warden.collection.indexes();
+  const byName = indexes.find((index) => index.unique && Object.keys(index.key).join() === "name");
+  if (byName) {
+    await change(`wardens: drop the unique index "${byName.name}" on names`, () => Warden.collection.dropIndex(byName.name));
+  }
+};
+
+const fixCellNumbers = async () => {
+  const cells = await Cell.find({}, { cellNo: 1 }).lean();
+  const byNormal = new Map();
+  for (const cell of cells) {
+    const normal = cell.cellNo.trim().toUpperCase();
+    byNormal.set(normal, [...(byNormal.get(normal) || []), cell]);
+  }
+  for (const [normal, group] of byNormal) {
+    if (group.length > 1) {
+      problems.push(`cells ${group.map((c) => `"${c.cellNo}"`).join(", ")} are one cell once case and spaces are ignored; move the prisoners into one and delete the others`);
+      continue;
+    }
+    const [cell] = group;
+    if (cell.cellNo !== normal) {
+      await change(`cell "${cell.cellNo}" -> "${normal}"`, async () => {
+        await Cell.collection.updateOne({ _id: cell._id }, { $set: { cellNo: normal } });
+        await Prisoner.collection.updateMany({ cellNumber: cell.cellNo }, { $set: { cellNumber: normal } });
+      });
+    }
+  }
+};
+
+const checkWholeNumbers = async () => {
+  const notWhole = { $not: { $type: "int" }, $exists: true };
+  const fractional = (field) => ({ $expr: { $ne: [`$${field}`, { $trunc: `$${field}` }] }, [field]: notWhole });
+  for (const p of await Prisoner.find(fractional("age"), { name: 1, age: 1 }).lean()) {
+    problems.push(`prisoner ${p.name} (${p._id}) has age ${p.age}; ages must be whole numbers`);
+  }
+  for (const c of await Cell.find(fractional("capacity"), { cellNo: 1, capacity: 1 }).lean()) {
+    problems.push(`cell ${c.cellNo} has capacity ${c.capacity}; capacities must be whole numbers`);
+  }
+};
+
+const checkDuplicateVisits = async () => {
+  const duplicates = await VisitationRequest.aggregate([
+    { $match: { status: "Pending" } },
+    { $group: { _id: { visitorId: "$visitorId", prisonerId: "$prisonerId", visitDate: "$visitDate" }, ids: { $push: "$_id" } } },
+    { $match: { "ids.1": { $exists: true } } },
+  ]);
+  for (const { _id, ids } of duplicates) {
+    problems.push(`visitor ${_id.visitorId} has ${ids.length} pending requests to visit prisoner ${_id.prisonerId} on the same day (ids ${ids.join(", ")}); deny all but one`);
+  }
+};
+
 (async () => {
   if (!process.env.MONGO_URI) {
     console.error("MONGO_URI is not set (backend/.env).");
@@ -159,6 +217,10 @@ const fixTransfers = async () => {
   await fixCells();
   await checkVisitStatuses();
   await fixTransfers();
+  await dropWardenNameIndex();
+  await fixCellNumbers();
+  await checkWholeNumbers();
+  await checkDuplicateVisits();
 
   console.log(`\n${changes} change(s) ${apply ? "made" : "to make"}.`);
   if (problems.length > 0) {

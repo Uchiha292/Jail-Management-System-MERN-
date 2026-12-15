@@ -29,7 +29,14 @@ const PendingTransfers = () => {
     setTransfers((current) => current.filter((t) => t._id !== transfer._id));
     toast.later({
       message: `${verb === 'approve' ? 'Approved' : 'Rejected'} the transfer of ${name} to ${transfer.toFacility}.`,
-      run: () => send(transfer._id),
+      run: async () => {
+        const result = await send(transfer._id);
+        // Visits are not possible from the transfer day on: the server denies pending ones.
+        if (result?.visitsDenied > 0) {
+          const n = result.visitsDenied;
+          toast.show(`${n} pending visit${n === 1 ? '' : 's'} to ${name} from the transfer day on ${n === 1 ? 'was' : 'were'} denied.`);
+        }
+      },
       undo: putBack,
       failed: (err) => {
         if (err.response?.status === 409) {

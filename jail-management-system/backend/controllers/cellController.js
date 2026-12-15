@@ -1,6 +1,15 @@
 const Prisoner = require("../models/Prisoner");
 const Cell=require("../models/Cell");
 const { assignCell, CellAssignmentError } = require("../services/cellAssignment");
+const { isValidObjectId } = require("../services/validation");
+
+// The cell and prisoner IDs a request names, checked before any lookup so a
+// malformed one answers 400 rather than a server error.
+const badIds = (res, ...ids) => {
+  if (ids.every(isValidObjectId)) return false;
+  res.status(400).json({ message: "Invalid cell or prisoner ID format." });
+  return true;
+};
 
 const getAllCells = async (req, res) => {
   try {
@@ -37,6 +46,7 @@ const AddCells = async (req, res) => {
 const AddPrisonerToCell= async (req, res) => {
   try {
     const {cellID,PrisonerID} =req.body;
+    if (badIds(res, cellID, PrisonerID)) return;
 
     const GivenCell = await Cell.findById(cellID);
     if (!GivenCell) {
@@ -66,6 +76,7 @@ const AddPrisonerToCell= async (req, res) => {
 };
 
 const deleteCell = async (req, res) => {
+  if (badIds(res, req.params.id)) return;
   try {
     // Only an empty cell can go; otherwise its prisoners would point at a
     // cell that no longer exists.
@@ -87,9 +98,41 @@ const deleteCell = async (req, res) => {
   }
 };
 
+// PUT /api/cells/:id { capacity }: change how many prisoners a cell holds.
+// It cannot go below the number already in it.
+const updateCellCapacity = async (req, res) => {
+  if (badIds(res, req.params.id)) return;
+  const capacity = Number(req.body.capacity);
+  if (req.body.capacity === undefined || req.body.capacity === "" || !Number.isInteger(capacity) || capacity < 1) {
+    return res.status(400).json({ message: "Capacity must be a whole number of at least 1." });
+  }
+
+  try {
+    // Check occupancy and change capacity in one step, so a prisoner added
+    // at the same moment cannot leave the cell over capacity.
+    const updated = await Cell.findOneAndUpdate(
+      { _id: req.params.id, $expr: { $lte: [{ $size: "$prisoners" }, capacity] } },
+      { capacity },
+      { new: true, runValidators: true }
+    ).populate("prisoners");
+
+    if (!updated) {
+      const cell = await Cell.findById(req.params.id);
+      if (!cell) return res.status(404).json({ message: "Cell not found" });
+      return res.status(400).json({
+        message: `Cell ${cell.cellNo} holds ${cell.prisoners.length} prisoner(s), so its capacity cannot go below ${cell.prisoners.length}.`,
+      });
+    }
+    res.status(200).json(updated);
+  } catch (error) {
+    res.status(500).json({ message: "Error updating cell", error });
+  }
+};
+
 const RemovePrisonerFromCell= async (req, res) => {
     try {
       const {cellID,PrisonerID} =req.body;
+      if (badIds(res, cellID, PrisonerID)) return;
   
       const GivenCell = await Cell.findById(cellID);
       if (!GivenCell) {
@@ -122,4 +165,5 @@ AddCells,
 AddPrisonerToCell,
 deleteCell,
 RemovePrisonerFromCell,
+updateCellCapacity,
 };

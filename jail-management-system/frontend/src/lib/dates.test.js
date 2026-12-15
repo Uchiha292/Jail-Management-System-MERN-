@@ -7,6 +7,7 @@ import {
   isWithinLastDays,
   relativeDay,
   todayKey,
+  todayUtcKey,
 } from './dates';
 
 // Times are built with local Date parts so the tests pass in any time zone.
@@ -36,6 +37,15 @@ describe('todayKey', () => {
   it('stays on the local day late in the evening', () => {
     setNow(2026, 11, 15, 23, 59);
     expect(todayKey()).toBe('2026-12-15');
+  });
+});
+
+describe('todayUtcKey', () => {
+  it('is the calendar day in UTC, whatever the local time zone', () => {
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 15, 23, 30)));
+    expect(todayUtcKey()).toBe('2026-12-15');
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 16, 0, 30)));
+    expect(todayUtcKey()).toBe('2026-12-16');
   });
 });
 

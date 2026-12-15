@@ -12,7 +12,9 @@ A web application built on the MERN stack (MongoDB, Express.js, React, Node.js) 
 - [Frontend Setup](#frontend-setup)
 - [Environment Variables](#environment-variables)
 - [Accounts and Sign-in](#accounts-and-sign-in)
+- [Rules the App Enforces](#rules-the-app-enforces)
 - [Upgrading an Existing Database](#upgrading-an-existing-database)
+- [Not Built Yet](#not-built-yet)
 - [Continuous Integration](#continuous-integration)
 
 ## Features
@@ -22,8 +24,8 @@ A web application built on the MERN stack (MongoDB, Express.js, React, Node.js) 
   - **Jailer:** Manage prisoners, assign and reassign cells, approve or deny visit requests, report incidents, request transfers.
   - **Warden:** Add and deactivate jailers, add other wardens, approve or reject transfers and look up any prisoner's transfer history, manage the visitation guidelines, view incident-frequency and prisoner-demographics reports.
 - **Visitation management:** Visitors request visits; jailers work through a queue of pending requests. Only a pending request can be approved or denied.
-- **Incident reporting:** Jailers record and track incidents.
-- **Cell management:** Assign prisoners to cells and move them between cells, with capacity kept consistent.
+- **Incident reporting:** Jailers and wardens record incidents; only the person who reported one can edit or delete it.
+- **Cell management:** Assign prisoners to cells and move them between cells, and change a cell's number of places, with capacity kept consistent.
 - **Transfers:** Jailers and wardens request transfers; wardens approve or reject them.
 - **CSV export:** Prisoner, incident and visit lists can be downloaded as CSV.
 - **Account security:** One login for every role, password reset by email, password rules, rate limits on login and reset, and every session ends when a password changes.
@@ -152,14 +154,41 @@ Google sign-in lets a visitor who already has an account sign in with a Google a
 
 - **First warden:** On a new, empty database, open `/register/warden` to create the first warden account. Once one warden exists, only a logged-in warden can add more. (Or run `npm run seed` to get sample accounts.)
 - **Jailers** are added by a warden from *Manage Jailers*. **Visitors** register themselves at `/register`.
-- **Login:** Everyone logs in at `/login` with email and password; the server works out whether the account is a warden, jailer or visitor (an email with several kinds of account is asked which to use).
-- **Password reset:** "Forgot password?" emails a link that works once, for 30 minutes. Without `SMTP_HOST`, the backend prints that email, link included, to its console instead of sending it, which is enough for local development. Changing a password ends every existing session for that account.
+- **One email, several roles:** The same email may have a warden, a jailer and a visitor account. Only the same role refuses a repeated email. Two wardens may share a name.
+- **Login:** Everyone logs in at `/login` with email and password; the server works out whether the account is a warden, jailer or visitor (an email with several kinds of account is asked which to use). A login lasts one hour; when it runs out, the app asks for the password again over the page you are on, so nothing typed is lost.
+- **Password reset:** "Forgot password?" emails a link that works once, for 30 minutes. An email with several kinds of account gets one link for each, and each link changes that one account's password. A deactivated jailer gets no link. Without `SMTP_HOST`, the backend prints that email, link included, to its console instead of sending it, which is enough for local development. Changing a password ends every existing session for that account.
+- **Deactivating a jailer** ends their sessions at once. If they are reactivated, they log in again.
+- **Visitor details:** The CNIC must be 13 digits (stored as `35202-1234567-1`) and the contact a Pakistani mobile number (stored as `03001234567`); see `backend/services/validation.js`. Staff can see visitors' details.
 - **Password rules:** New passwords (sign-up, adding a jailer or warden, reset) need at least 8 characters, and common passwords or the email address itself are refused; see `backend/services/passwordRules.js`. Older, shorter passwords still log in until they are changed.
 - **Rate limits:** Login, password reset and sign-up are rate limited per address: for example 10 wrong passwords for one email in 15 minutes, or 3 reset emails to one address per hour, after which the API answers 429 with how long to wait. The counts live in the server's memory, so a restart clears them. When the API runs behind a proxy, set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's address and one person's typos lock out everyone.
 
+## Rules the App Enforces
+
+- **Whole numbers:** Prisoner ages and cell capacities are whole numbers. Ages have no upper limit.
+- **Cell numbers** are stored trimmed and in capital letters, so `a-1`, ` A-1` and `A-1` are one cell. A cell's capacity can be changed, but not below the number of prisoners in it.
+- **Prisoner updates are all or nothing:** If any detail is invalid or the new cell is full, nothing changes.
+- **Deleting a prisoner** keeps their visits, transfers and incidents as history. Their pending visit requests are denied and their pending transfer is rejected.
+- **Visits** are booked by the day, and days follow UTC. A visitor may not request the same prisoner on the same day twice, unless the earlier request was denied.
+- **Transfers** may be dated in the past, to record one that already happened. Once a transfer is approved, no visit to that prisoner can be booked or approved from the transfer day on, and pending visits from that day are denied.
+- **Requests time out** after 20 seconds. Nothing is resent automatically.
+
 ## Upgrading an Existing Database
 
-Databases created before the schema fixes may hold emails with capital letters (those accounts could no longer sign in), prisoners whose `cellNumber` disagrees with the cell that lists them, and transfers saved with the old `approved` flag instead of a `status` (those do not show as pending until fixed). From `backend`, run `npm run fix:data` to see what would change, then `npm run fix:data -- --apply` to change it. Anything it cannot decide by itself, such as two accounts whose emails differ only by case, is listed for you to fix by hand.
+Databases created before the schema fixes may hold emails with capital letters (those accounts could no longer sign in), prisoners whose `cellNumber` disagrees with the cell that lists them, and transfers saved with the old `approved` flag instead of a `status` (those do not show as pending until fixed). Older databases also keep a unique index on warden names, which blocks two wardens sharing a name, and may have cell numbers in lower case. They may also hold decimal ages or capacities, or duplicate pending visits; these are reported for you to fix by hand. Incidents reported before reporters were recorded can be edited by a warden only. From `backend`, run `npm run fix:data` to see what would change, then `npm run fix:data -- --apply` to change it. Anything it cannot decide by itself, such as two accounts whose emails differ only by case, is listed for you to fix by hand.
+
+## Not Built Yet
+
+These are in the project's scope document but not built. They are listed here so testers do not expect them:
+
+- **Messaging** between visitors and prisoners (scope 1.4, optional).
+- **Visit times and rescheduling:** Visits have a day but no time, and staff cannot move an approved visit (scope 1.2.1, 2.2.2).
+- **Notifications** to visitors when a request is decided (scope 2.6). Visitors see the status on their history page.
+- **Incident status** such as resolved or under investigation (scope 2.3.2).
+- **Monthly or quarterly reports**, and visitation statistics (scope 2.5, 3.5).
+- **Role and permission settings** beyond the three fixed roles (scope 3.1.2).
+- **Document uploads** for inmates, policies or legal matters (scope 3.3.2).
+- **Audit logs and security alerts** (scope 3.4).
+- **System settings** such as visitation policies and notification preferences (scope 3.6).
 
 ## Continuous Integration
 

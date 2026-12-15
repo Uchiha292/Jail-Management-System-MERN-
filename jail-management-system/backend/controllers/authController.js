@@ -119,10 +119,17 @@ const hashToken = (token) => crypto.createHash("sha256").update(token).digest("h
 const frontendUrl = () =>
   (process.env.FRONTEND_URL || (process.env.CORS_ORIGIN || "http://localhost:5173").split(",")[0]).trim().replace(/\/$/, "");
 
+// Which accounts may reset their password: not a deactivated jailer (a
+// warden reactivates them first).
+const resettable = (role) => (role === ROLES.JAILER ? { isActive: { $ne: false } } : {});
+
+const ROLE_NAMES = { [ROLES.WARDEN]: "warden", [ROLES.JAILER]: "jailer", [ROLES.VISITOR]: "visitor" };
+
 // POST /api/auth/forgot-password { email }
-// Always answers the same, whether or not the email has an account. If it
-// does, every account with that email gets the same single-use token, valid
-// for RESET_TOKEN_MINUTES, and one email with the link is sent.
+// Always answers the same, whether or not the email has an account. Each
+// account with that email gets a token of its own, single-use and valid for
+// RESET_TOKEN_MINUTES, so a reset changes the password of one account only:
+// an email with a warden and a visitor account gets one link for each.
 const forgotPassword = async (req, res) => {
   const email = normalizeEmail(req.body.email);
   if (!email) {
@@ -134,22 +141,32 @@ const forgotPassword = async (req, res) => {
   };
 
   try {
-    const token = crypto.randomBytes(32).toString("hex");
-    const update = {
-      passwordResetHash: hashToken(token),
-      passwordResetExpires: new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000),
-    };
-    const results = await Promise.all(ACCOUNT_TYPES.map(({ Model }) => Model.updateMany({ email }, update)));
-    const accounts = results.reduce((sum, r) => sum + r.modifiedCount, 0);
+    const expires = new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000);
+    const links = [];
+    for (const { role, Model } of ACCOUNT_TYPES) {
+      const token = crypto.randomBytes(32).toString("hex");
+      const updated = await Model.updateOne(
+        { email, ...resettable(role) },
+        { passwordResetHash: hashToken(token), passwordResetExpires: expires }
+      );
+      if (updated.matchedCount > 0) {
+        links.push({ role, link: `${frontendUrl()}/reset-password?token=${token}` });
+      }
+    }
 
-    if (accounts > 0) {
-      const link = `${frontendUrl()}/reset-password?token=${token}`;
+    if (links.length > 0) {
+      const body =
+        links.length === 1
+          ? `To choose a new password, open this link within ${RESET_TOKEN_MINUTES} minutes:\n${links[0].link}\n\n`
+          : `This email has more than one kind of account. Each link changes the password of one account only. ` +
+            `They work for ${RESET_TOKEN_MINUTES} minutes.\n\n` +
+            links.map(({ role, link }) => `Your ${ROLE_NAMES[role]} account:\n${link}\n\n`).join("");
       await sendMail({
         to: email,
         subject: "Reset your Jail Management password",
         text:
           `Someone asked to reset the password for ${email}.\n\n` +
-          `To choose a new password, open this link within ${RESET_TOKEN_MINUTES} minutes:\n${link}\n\n` +
+          body +
           "If you did not ask for this, ignore this email: your password stays the same.",
       });
     }
@@ -161,9 +178,9 @@ const forgotPassword = async (req, res) => {
 };
 
 // POST /api/auth/reset-password { token, password }
-// Sets the new password on every account the token was issued to, clears
-// the token so the link works only once, and ends every session those
-// accounts had open (someone who knew the old password is logged out too).
+// Sets the new password on the one account the token was issued to, clears
+// the token so the link works only once, and ends every session that account
+// had open (someone who knew the old password is logged out too).
 const resetPassword = async (req, res) => {
   const { token, password } = req.body;
   if (typeof token !== "string" || !token || typeof password !== "string" || !password) {
@@ -175,16 +192,16 @@ const resetPassword = async (req, res) => {
   try {
     const valid = { passwordResetHash: hashToken(token), passwordResetExpires: { $gt: new Date() } };
     const hashed = await bcrypt.hash(password, 10);
-    const results = await Promise.all(
-      ACCOUNT_TYPES.map(({ Model }) =>
-        Model.updateMany(valid, {
-          $set: { password: hashed },
-          $unset: { passwordResetHash: 1, passwordResetExpires: 1 },
-          $inc: { sessionVersion: 1 }, // logs out every device still signed in
-        })
-      )
-    );
-    const changed = results.reduce((sum, r) => sum + r.modifiedCount, 0);
+    let changed = 0;
+    for (const { role, Model } of ACCOUNT_TYPES) {
+      const result = await Model.updateOne({ ...valid, ...resettable(role) }, {
+        $set: { password: hashed },
+        $unset: { passwordResetHash: 1, passwordResetExpires: 1 },
+        $inc: { sessionVersion: 1 }, // logs out every device still signed in
+      });
+      changed += result.modifiedCount;
+      if (changed > 0) break; // a token belongs to one account
+    }
     if (changed === 0) {
       return res.status(400).json({ message: "This reset link is invalid or has expired. Ask for a new one." });
     }

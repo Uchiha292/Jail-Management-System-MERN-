@@ -43,6 +43,13 @@ const transferSchema = new mongoose.Schema({
 // requests at once cannot both get in.
 transferSchema.index({ prisoner: 1 }, { unique: true, partialFilterExpression: { status: "Pending" } });
 
+// The date from which `prisonerId` is no longer here to visit: the earliest
+// transfer date among their approved transfers, or null if there is none.
+transferSchema.statics.leavesOn = async function (prisonerId) {
+  const first = await this.findOne({ prisoner: prisonerId, status: "Approved" }).sort({ transferDate: 1 });
+  return first ? first.transferDate : null;
+};
+
 class TransferTransitionError extends Error {
   constructor(status, message, transfer) {
     super(message);

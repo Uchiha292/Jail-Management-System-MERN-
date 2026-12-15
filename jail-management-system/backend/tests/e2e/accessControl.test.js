@@ -20,6 +20,7 @@ const ROUTES = [
   ["post", "/api/cells/add", STAFF],
   ["put", "/api/cells/add-prisoner", STAFF],
   ["put", "/api/cells/remove-prisoner", STAFF],
+  ["put", `/api/cells/${ID}`, STAFF],
   ["delete", `/api/cells/${ID}`, STAFF],
   ["get", "/api/incidents", STAFF],
   ["post", "/api/incidents/add", STAFF],

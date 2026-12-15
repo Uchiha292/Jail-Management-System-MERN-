@@ -4,6 +4,8 @@ const body = (response) => response.data;
 
 export const getCells = () => axios.get('/api/cells').then(body);
 export const addCell = (cell) => axios.post('/api/cells/add', cell).then(body);
+// Fewer places than the prisoners in the cell is refused (400).
+export const updateCellCapacity = (id, capacity) => axios.put(`/api/cells/${id}`, { capacity }).then(body);
 export const deleteCell = (id) => axios.delete(`/api/cells/${id}`).then(body);
 
 export const addPrisonerToCell = (cellId, prisonerId) =>

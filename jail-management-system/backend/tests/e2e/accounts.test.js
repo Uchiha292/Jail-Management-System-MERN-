@@ -57,12 +57,29 @@ describe("a warden adding a warden", () => {
     expect(res.status).toBe(403);
   });
 
-  test("refuses an email any account already uses", async () => {
-    const { auth } = await createWarden();
-    const { account: visitor } = await createVisitor();
-    const res = await api().post("/api/warden/add").set(auth).send({ name: "Second", email: visitor.email, password: "a long password" });
+  test("refuses the email of another warden, in any letter case", async () => {
+    const { auth, account: warden } = await createWarden();
+    const res = await api().post("/api/warden/add").set(auth).send({ name: "Second", email: warden.email.toUpperCase(), password: "a long password" });
     expect(res.status).toBe(400);
     expect(res.body.message).toBe("Email already exists");
+  });
+
+  test("accepts an email a jailer or visitor already uses, and a name another warden has", async () => {
+    const { auth, account: warden } = await createWarden();
+    const { account: visitor } = await createVisitor();
+    const res = await api().post("/api/warden/add").set(auth).send({ name: warden.name, email: visitor.email, password: "a long password" });
+    expect(res.status).toBe(201);
+
+    const both = await login(visitor.email, "a long password");
+    expect(both.status).toBe(200); // the visitor's password differs, so only the warden matches
+    expect(both.body.role).toBe("warden");
+  });
+
+  test("refuses an email that is not an email", async () => {
+    const { auth } = await createWarden();
+    const res = await api().post("/api/warden/add").set(auth).send({ name: "Second", email: "not-an-email", password: "a long password" });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe("Enter a valid email address.");
   });
 });
 
@@ -90,7 +107,7 @@ describe("managing jailers", () => {
     expect((await api().post("/api/jailer/add").set(auth).send({ name: "J", email: "j2@test.com", password: "12345678" })).status).toBe(400);
   });
 
-  test("deactivating a jailer ends their session; activating lets them back in", async () => {
+  test("deactivating a jailer ends their session; activating lets them log in again", async () => {
     const { auth } = await createWarden();
     const { account: jailer, auth: jailerAuth } = await createJailer();
 
@@ -107,7 +124,11 @@ describe("managing jailers", () => {
     expect((await api().patch(`/api/jailer/${jailer._id}/deactivate`).set(auth)).status).toBe(400);
 
     expect((await api().patch(`/api/jailer/${jailer._id}/activate`).set(auth)).status).toBe(200);
-    expect((await api().get("/api/cells").set(jailerAuth)).status).toBe(200);
+    // The session from before stays ended: they log in again
+    expect((await api().get("/api/cells").set(jailerAuth)).body.code).toBe("SESSION_ENDED");
+    const again = await login(jailer.email);
+    expect(again.status).toBe(200);
+    expect((await api().get("/api/cells").set("Authorization", `Bearer ${again.body.token}`)).status).toBe(200);
     expect((await api().patch(`/api/jailer/${jailer._id}/activate`).set(auth)).status).toBe(400);
   });
 
@@ -167,9 +188,9 @@ describe("visitor sign-up", () => {
   });
 
   test.each([
-    ["the email", { contact: "0399", cnic: "other-cnic" }, "Email already registered"],
-    ["the CNIC", { email: "new@test.com", contact: "0399" }, "CNIC already registered"],
-    ["the contact number", { email: "new@test.com", cnic: "other-cnic" }, "Contact already registered"],
+    ["the email", { email: "ALI@test.com", contact: "03990000000", cnic: "35202-9999999-9" }, "Email already registered"],
+    ["the CNIC", { email: "new@test.com", contact: "03990000000", cnic: "3520212345671" }, "CNIC already registered"],
+    ["the contact number", { email: "new@test.com", cnic: "35202-9999999-9", contact: "+92 300 1234567" }, "Contact already registered"],
   ])("refuses %s of an existing visitor", async (_, changes, message) => {
     expect((await api().post("/api/visitors/register").send(form)).status).toBe(201);
     const res = await api().post("/api/visitors/register").send({ ...form, ...changes });

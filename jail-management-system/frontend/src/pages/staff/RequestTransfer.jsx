@@ -6,7 +6,7 @@ import Alert from '../../components/Alert';
 import { Badge, LoadingRows } from '../../components/ui';
 import PrisonerPicker from '../../components/PrisonerPicker';
 import { getAuth } from '../../lib/auth';
-import { formatDay, todayKey } from '../../lib/dates';
+import { formatDay } from '../../lib/dates';
 
 const EMPTY_FORM = { prisonerId: '', fromFacility: '', toFacility: '', transferDate: '' };
 
@@ -148,7 +148,6 @@ const RequestTransfer = () => {
               id="transfer-date"
               type="date"
               className="ui-input"
-              min={todayKey()}
               value={form.transferDate}
               onChange={(e) => update('transferDate', e.target.value)}
               required

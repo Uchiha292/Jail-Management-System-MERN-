@@ -3,6 +3,8 @@
 // respect each cell's capacity.
 const Cell = require("../../models/Cell");
 const Prisoner = require("../../models/Prisoner");
+const VisitationRequest = require("../../models/VisitationRequest");
+const Transfer = require("../../models/Transfer");
 const { api, createJailer, createVisitor } = require("./helpers");
 
 let auth;
@@ -237,5 +239,127 @@ describe("cells", () => {
     await api().put("/api/cells/remove-prisoner").set(auth).send({ cellID: cell._id, PrisonerID: id });
     expect((await api().delete(`/api/cells/${cell._id}`).set(auth)).status).toBe(200);
     expect((await api().delete(`/api/cells/${cell._id}`).set(auth)).status).toBe(404);
+  });
+});
+
+describe("whole numbers, cell numbers and capacity", () => {
+  test.each([
+    ["age 25.5", { age: 25.5 }],
+    ["age -1", { age: -1 }],
+    ["age 'abc'", { age: "abc" }],
+  ])("a prisoner with %s is refused", async (_, fields) => {
+    expect((await addPrisoner(fields)).status).toBe(400);
+    expect(await Prisoner.countDocuments()).toBe(0);
+  });
+
+  test("any whole age of 0 or more is accepted, with no upper limit", async () => {
+    expect((await addPrisoner({ age: 0 })).status).toBe(201);
+    expect((await addPrisoner({ age: 130 })).status).toBe(201);
+  });
+
+  test.each([[0], [-1], [1.5], ["abc"]])("a cell with capacity %p is refused", async (capacity) => {
+    expect((await addCell("A1", capacity)).status).toBe(400);
+  });
+
+  test("cell numbers ignore spaces and letter case", async () => {
+    const created = await addCell("  a-1 ", 2);
+    expect(created.body.cellNo).toBe("A-1");
+    expect((await addCell("A-1", 2)).status).toBe(400);
+
+    const prisoner = await addPrisoner({ cellNumber: "a-1" });
+    expect(prisoner.status).toBe(201);
+    expect(prisoner.body.prisoner.cellNumber).toBe("A-1");
+    expect(await occupants("A-1")).toEqual([prisoner.body.prisoner._id]);
+  });
+
+  test("capacity can be changed, but not below the prisoners in the cell", async () => {
+    const cell = (await addCell("A1", 3)).body;
+    await addPrisoner({ cellNumber: "A1" });
+    await addPrisoner({ name: "Second", cellNumber: "A1" });
+    const setCapacity = (capacity, id = cell._id) => api().put(`/api/cells/${id}`).set(auth).send({ capacity });
+
+    const lowered = await setCapacity(2);
+    expect(lowered.status).toBe(200);
+    expect(lowered.body.capacity).toBe(2);
+
+    const tooLow = await setCapacity(1);
+    expect(tooLow.status).toBe(400);
+    expect(tooLow.body.message).toMatch(/holds 2 prisoner/);
+
+    for (const bad of [0, 1.5, "abc", undefined]) expect((await setCapacity(bad)).status).toBe(400);
+    expect((await setCapacity(5, "64b7f0c2a1b2c3d4e5f60718")).status).toBe(404);
+    expect((await setCapacity(5, "x")).status).toBe(400);
+    expect((await Cell.findById(cell._id)).capacity).toBe(2);
+  });
+
+  test("a malformed cell or prisoner ID answers 400", async () => {
+    const cell = (await addCell("A1", 2)).body;
+    const id = (await addPrisoner()).body.prisoner._id;
+    for (const route of ["/api/cells/add-prisoner", "/api/cells/remove-prisoner"]) {
+      expect((await api().put(route).set(auth).send({ cellID: "x", PrisonerID: id })).status).toBe(400);
+      expect((await api().put(route).set(auth).send({ cellID: cell._id, PrisonerID: "x" })).status).toBe(400);
+    }
+    expect((await api().delete("/api/cells/x").set(auth)).status).toBe(400);
+  });
+});
+
+describe("updating a prisoner is all or nothing", () => {
+  test("a bad detail leaves the prisoner in their old cell with their old details", async () => {
+    await addCell("A1", 2);
+    await addCell("B1", 2);
+    const id = (await addPrisoner({ cellNumber: "A1" })).body.prisoner._id;
+
+    const res = await api().put(`/api/prisoners/${id}`).set(auth).send({ cellNumber: "B1", age: -5, name: "Renamed" });
+    expect(res.status).toBe(400);
+
+    expect(await cellOf(id)).toBe("A1");
+    expect(await occupants("A1")).toEqual([id]);
+    expect(await occupants("B1")).toEqual([]);
+    expect((await Prisoner.findById(id)).name).toBe("John Doe");
+  });
+
+  test("a full cell leaves the details unchanged too", async () => {
+    await addCell("A1", 2);
+    await addCell("B1", 1);
+    await addPrisoner({ name: "Occupant", cellNumber: "B1" });
+    const id = (await addPrisoner({ cellNumber: "A1" })).body.prisoner._id;
+
+    const res = await api().put(`/api/prisoners/${id}`).set(auth).send({ cellNumber: "B1", name: "Renamed" });
+    expect(res.status).toBe(400);
+    expect((await Prisoner.findById(id)).name).toBe("John Doe");
+    expect(await cellOf(id)).toBe("A1");
+  });
+
+  test("good details and a move are saved together", async () => {
+    await addCell("A1", 2);
+    await addCell("B1", 2);
+    const id = (await addPrisoner({ cellNumber: "A1" })).body.prisoner._id;
+
+    const res = await api().put(`/api/prisoners/${id}`).set(auth).send({ cellNumber: "B1", age: 31 });
+    expect(res.status).toBe(200);
+    expect(res.body.prisoner).toMatchObject({ cellNumber: "B1", age: 31, name: "John Doe" });
+    expect(await occupants("A1")).toEqual([]);
+  });
+});
+
+describe("deleting a prisoner", () => {
+  test("denies their pending visits and rejects their pending transfer, and keeps the rest", async () => {
+    const id = (await addPrisoner()).body.prisoner._id;
+    const { account: visitor } = await createVisitor();
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const [pending, approved] = await VisitationRequest.create([
+      { visitorId: visitor._id, prisonerId: id, visitDate: today, status: "Pending" },
+      { visitorId: visitor._id, prisonerId: id, visitDate: new Date(today.getTime() + 86400000), status: "Approved" },
+    ]);
+    const transfer = await Transfer.create({ prisoner: id, fromFacility: "A", toFacility: "B", transferDate: today });
+
+    expect((await api().delete(`/api/prisoners/${id}`).set(auth)).status).toBe(200);
+
+    expect((await VisitationRequest.findById(pending._id)).status).toBe("Denied");
+    expect((await VisitationRequest.findById(approved._id)).status).toBe("Approved");
+    const rejected = await Transfer.findById(transfer._id);
+    expect(rejected.status).toBe("Rejected");
+    expect(rejected.decisionDate).toBeInstanceOf(Date);
   });
 });

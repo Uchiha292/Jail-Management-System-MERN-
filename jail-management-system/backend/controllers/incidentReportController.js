@@ -1,9 +1,38 @@
 const Incident = require("../models/Incident");
 const Prisoner = require("../models/Prisoner");
+const { ROLES } = require("../middleware/authMiddleware");
+const { isValidObjectId } = require("../services/validation");
+
+const MODEL_BY_ROLE = { [ROLES.JAILER]: "Jailer", [ROLES.WARDEN]: "Warden" };
+
+// What every incident response carries: the prisoner, and the reporter's name.
+// Works on a query and on a document alike.
+const DETAILS = [{ path: "prisoner" }, { path: "reportedBy", select: "name" }];
+const withDetails = (queryOrDocument) => queryOrDocument.populate(DETAILS);
+
+// A missing description, an unknown severity or a malformed ID is the
+// caller's mistake (400), not a server error.
+const isBadInput = (error) => error.name === "ValidationError" || error.name === "CastError";
+
+// Checks the prisoner an incident names: 400 malformed ID, 404 no such prisoner.
+const prisonerProblem = async (prisoner) => {
+  if (!isValidObjectId(prisoner)) return { status: 400, message: "Invalid prisoner ID format." };
+  if (!(await Prisoner.exists({ _id: prisoner }))) return { status: 404, message: "Prisoner not found" };
+  return null;
+};
+
+// Whether the signed-in user may edit or delete `incident`: the person who
+// reported it, or for an incident with no recorded reporter, a warden.
+const mayChange = (incident, user) =>
+  incident.reportedBy
+    ? String(incident.reportedBy) === String(user.id) && incident.reporterModel === MODEL_BY_ROLE[user.role]
+    : user.role === ROLES.WARDEN;
+
+const NOT_YOURS = "Only the staff member who reported this incident can change it.";
 
 const getAllIncidents = async (req, res) => {
   try {
-    const incidents = await Incident.find().populate("prisoner");
+    const incidents = await withDetails(Incident.find());
     res.status(200).json(incidents);
   } catch (error) {
     res.status(500).json({ message: "Error retrieving incidents", error });
@@ -14,48 +43,66 @@ const AddIncident = async (req, res) => {
   const { prisoner, description, severity } = req.body;
 
   try {
-    const existingPrisoner = await Prisoner.findById(prisoner);
-    if (!existingPrisoner) {
-      return res.status(404).json({ message: "Prisoner not found" });
-    }
+    const problem = await prisonerProblem(prisoner);
+    if (problem) return res.status(problem.status).json({ message: problem.message });
 
-    const incidentAdded = new Incident({ prisoner, description, severity });
+    const incidentAdded = new Incident({
+      prisoner,
+      description,
+      severity,
+      reportedBy: req.user.id,
+      reporterModel: MODEL_BY_ROLE[req.user.role],
+    });
     await incidentAdded.save();
-    await incidentAdded.populate("prisoner"); // frontend shows the prisoner name
+    await withDetails(incidentAdded); // frontend shows the prisoner's and reporter's names
     res.status(201).json(incidentAdded);
   } catch (error) {
+    if (isBadInput(error)) return res.status(400).json({ message: error.message });
     res.status(500).json({ message: "Error creating incident", error });
   }
 };
 
-// Update an incident by ID
+// Update an incident by ID: its prisoner, description and severity only.
 const updateIncident = async (req, res) => {
-  try {
-    const updatedIncident = await Incident.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    ).populate("prisoner");
+  const { id } = req.params;
+  if (!isValidObjectId(id)) return res.status(400).json({ message: "Invalid incident ID format." });
 
-    if (!updatedIncident) {
+  try {
+    const incident = await Incident.findById(id);
+    if (!incident) {
       return res.status(404).json({ message: "Incident not found" });
     }
+    if (!mayChange(incident, req.user)) return res.status(403).json({ message: NOT_YOURS });
 
-    res.status(200).json(updatedIncident);
+    const { prisoner, description, severity } = req.body;
+    if (prisoner !== undefined) {
+      const problem = await prisonerProblem(prisoner);
+      if (problem) return res.status(problem.status).json({ message: problem.message });
+    }
+    for (const [field, value] of Object.entries({ prisoner, description, severity })) {
+      if (value !== undefined) incident.set(field, value);
+    }
+    await incident.save();
+    res.status(200).json(await withDetails(incident));
   } catch (error) {
+    if (isBadInput(error)) return res.status(400).json({ message: error.message });
     res.status(500).json({ message: "Error updating incident", error });
   }
 };
 
 // Delete an incident by ID
 const deleteIncident = async (req, res) => {
-  try {
-    const deletedIncident = await Incident.findByIdAndDelete(req.params.id);
+  const { id } = req.params;
+  if (!isValidObjectId(id)) return res.status(400).json({ message: "Invalid incident ID format." });
 
-    if (!deletedIncident) {
+  try {
+    const incident = await Incident.findById(id);
+    if (!incident) {
       return res.status(404).json({ message: "Incident not found" });
     }
+    if (!mayChange(incident, req.user)) return res.status(403).json({ message: NOT_YOURS });
 
+    await incident.deleteOne();
     res.status(200).json({ message: "Incident deleted successfully" });
   } catch (error) {
     res.status(500).json({ message: "Error deleting incident", error });

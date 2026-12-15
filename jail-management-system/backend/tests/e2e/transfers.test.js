@@ -91,3 +91,7 @@ test("deciding a malformed or unknown transfer answers 400 or 404", async () => 
   expect((await decide("approve", "nope")).status).toBe(400);
   expect((await decide("approve", "64b7f0c2a1b2c3d4e5f60718")).status).toBe(404);
 });
+
+test("a transfer may be dated in the past, to record one that already happened", async () => {
+  expect((await request({ transferDate: dayFromToday(-30) })).status).toBe(201);
+});

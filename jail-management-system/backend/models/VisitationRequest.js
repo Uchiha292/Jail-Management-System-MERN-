@@ -18,12 +18,23 @@ const VisitationRequestSchema = new mongoose.Schema({
   requestDate: { type: Date, default: Date.now },
 });
 
+// A visitor may have one Pending request per prisoner and day, enforced by
+// the database so two requests sent at once cannot both get in. (An Approved
+// one for the same day is checked by createRequest.)
+VisitationRequestSchema.index(
+  { visitorId: 1, prisonerId: 1, visitDate: 1 },
+  { unique: true, partialFilterExpression: { status: 'Pending' } }
+);
+
 // Start of today (UTC). Visit dates come from a date picker as midnight UTC,
 // so a visit dated today is not "in the past" until tomorrow.
-const startOfToday = () => {
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  return today;
+const startOfToday = () => startOfDay(new Date());
+
+// Midnight UTC of the day `date` falls on. Visit days are kept in UTC.
+const startOfDay = (date) => {
+  const day = new Date(date);
+  day.setUTCHours(0, 0, 0, 0);
+  return day;
 };
 
 class VisitTransitionError extends Error {
@@ -65,3 +76,4 @@ module.exports.VISIT_STATUSES = VISIT_STATUSES;
 module.exports.NEXT_STATUSES = NEXT_STATUSES;
 module.exports.VisitTransitionError = VisitTransitionError;
 module.exports.startOfToday = startOfToday;
+module.exports.startOfDay = startOfDay;

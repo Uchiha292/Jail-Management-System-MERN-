@@ -17,8 +17,9 @@ class CellAssignmentError extends Error {
 // cell. Throws CellAssignmentError (404 no such cell, 400 cell full).
 const assignCell = async (prisoner, cellNo) => {
   const id = prisoner._id;
+  let storedCellNo; // as the cell spells it ("a-1" was asked, "A-1" is stored)
 
-  if (cellNo) {
+  if (typeof cellNo === "string" ? cellNo.trim() : cellNo) {
     const cell = await Cell.findOne({ cellNo });
     if (!cell) {
       throw new CellAssignmentError(404, `Cell ${cellNo} does not exist`);
@@ -37,11 +38,12 @@ const assignCell = async (prisoner, cellNo) => {
     }
 
     await Cell.updateMany({ _id: { $ne: cell._id }, prisoners: id }, { $pull: { prisoners: id } });
+    storedCellNo = cell.cellNo;
   } else {
     await Cell.updateMany({ prisoners: id }, { $pull: { prisoners: id } });
   }
 
-  prisoner.cellNumber = cellNo || undefined;
+  prisoner.cellNumber = storedCellNo;
   await prisoner.save();
   return prisoner;
 };

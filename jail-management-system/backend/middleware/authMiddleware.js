@@ -50,12 +50,15 @@ const authenticate = async (req, res, next) => {
     if (!account) {
       return res.status(401).json({ message: "Account no longer exists" });
     }
-    // Tokens from before this field existed carry no number: they count as 0.
-    if ((decoded.sv ?? 0) !== (account.sessionVersion ?? 0)) {
-      return res.status(401).json({ message: "Your password was changed. Log in again.", code: "SESSION_ENDED" });
-    }
-    if (decoded.role === ROLES.JAILER && !account.isActive) {
+    // Checked first: deactivating also raises sessionVersion, and the jailer
+    // should be told why they were logged out.
+    if (decoded.role === ROLES.JAILER && account.isActive === false) {
       return res.status(401).json({ message: "Account is deactivated", code: "ACCOUNT_DEACTIVATED" });
+    }
+    // Tokens from before this field existed carry no number: they count as 0.
+    // Raised by a password change, or when a jailer was deactivated.
+    if ((decoded.sv ?? 0) !== (account.sessionVersion ?? 0)) {
+      return res.status(401).json({ message: "Your session has ended. Log in again.", code: "SESSION_ENDED" });
     }
   } catch (error) {
     return res.status(500).json({ message: "Error verifying account" });

@@ -53,19 +53,60 @@ axios.interceptors.request.use((config) => {
   return config;
 });
 
-// An expired or revoked token, or a deactivated account, comes back as 401:
-// log out and go to the login page, saying why when the account was
-// deactivated or its password was changed.
+// Set by <SessionExpiredDialog> (components/SessionExpiredDialog.jsx): asks
+// the user to log in again over the page they are on, resolving once they
+// have and rejecting if they would rather log out.
+let askToLogInAgain = null;
+export function onSessionExpired(handler) {
+  askToLogInAgain = handler;
+  return () => {
+    if (askToLogInAgain === handler) askToLogInAgain = null;
+  };
+}
+
+// Requests that fail together wait for the same dialog.
+let loggingInAgain = null;
+
+const logOut = (reason = '') => {
+  clearAuth();
+  window.location.assign(LOGIN_PATH + reason);
+};
+
+// What a 401 means:
+// - the account was deactivated, or its password changed (or the jailer was
+//   deactivated and reactivated): log out and say why on the login page;
+// - the login simply expired: ask for the password again over the page, so
+//   whatever was typed stays, then send the request again. The server
+//   refused it before doing anything, so sending it again is safe.
 // (Login requests themselves also return 401 for a wrong password, so skip those.)
 axios.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     const isLoginRequest = /\/login$/.test(error.config?.url ?? '');
-    if (error.response?.status === 401 && !isLoginRequest) {
-      clearAuth();
-      const reason = { ACCOUNT_DEACTIVATED: '?reason=deactivated', SESSION_ENDED: '?reason=password-changed' }[error.response.data?.code] ?? '';
-      window.location.assign(LOGIN_PATH + reason);
+    if (error.response?.status !== 401 || isLoginRequest) return Promise.reject(error);
+
+    const code = error.response.data?.code;
+    if (code === 'ACCOUNT_DEACTIVATED' || code === 'SESSION_ENDED') {
+      logOut({ ACCOUNT_DEACTIVATED: '?reason=deactivated', SESSION_ENDED: '?reason=session-ended' }[code]);
+      return Promise.reject(error);
     }
-    return Promise.reject(error);
+
+    const { token, role, user } = getAuth();
+    if (!token || !user?.email || !askToLogInAgain || error.config.afterLoggingInAgain) {
+      logOut();
+      return Promise.reject(error);
+    }
+
+    loggingInAgain ??= askToLogInAgain({ role, user }).finally(() => {
+      loggingInAgain = null;
+    });
+    try {
+      await loggingInAgain;
+    } catch {
+      logOut();
+      return Promise.reject(error);
+    }
+    // The request interceptor above puts the new token on it.
+    return axios({ ...error.config, afterLoggingInAgain: true });
   }
 );

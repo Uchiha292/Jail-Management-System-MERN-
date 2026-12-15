@@ -10,6 +10,7 @@ const {
   AddPrisonerToCell,
   deleteCell,
   RemovePrisonerFromCell,
+  updateCellCapacity,
 } = require("../controllers/cellController");
 
 router.get("/", getAllCells);
@@ -19,6 +20,8 @@ router.post("/add", AddCells);
 router.put("/add-prisoner", AddPrisonerToCell);
 
 router.put("/remove-prisoner", RemovePrisonerFromCell);
+
+router.put("/:id", updateCellCapacity);
 
 router.delete("/:id", deleteCell);
 
