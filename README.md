@@ -1,130 +1,169 @@
 # Jail Management System
 
-A comprehensive web application built using the MERN stack (MongoDB, Express.js, React, Node.js) to manage jail operations efficiently. This system streamlines processes like inmate tracking, visitation requests, incident reporting, and role-based access control.
+A web application built on the MERN stack (MongoDB, Express.js, React, Node.js) for running a jail's day-to-day work: tracking inmates and cells, booking and reviewing visits, reporting incidents, handling transfers, and giving each role its own dashboard.
 
 ## Table of Contents
 
 - [Features](#features)
 - [Tech Stack](#tech-stack)
-- [Installation](#installation)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
 - [Backend Setup](#backend-setup)
 - [Frontend Setup](#frontend-setup)
 - [Environment Variables](#environment-variables)
-- [Usage](#usage)
-- [Project Structure](#project-structure)
-- [Contributors](#contributors)
-- [Work Division](#work-division)
-- [GitHub Repository](#github-repository)
-- [Create React App Info](#create-react-app-info)
+- [Accounts and Sign-in](#accounts-and-sign-in)
+- [Upgrading an Existing Database](#upgrading-an-existing-database)
+- [Continuous Integration](#continuous-integration)
 
 ## Features
 
-- **Role-Based Access Control:**
-  - **Visitor:** Register, request visits (finding the prisoner by exact full name or prisoner ID; visitors cannot browse the prisoner list), view visitation history, access guidelines.
-  - **Jailer (Admin):** Manage inmates, handle visitation requests, report incidents, manage cells.
-  - **Warden (Super Admin):** Manage users (Jailers), oversee transfers, manage policies, generate reports, audit logs.
-- **Centralized Database:** Secure storage and management of inmate, visitor, and staff information.
-- **Visitation Management:** Streamlined process for visitors to request visits and for staff to approve/deny them.
-- **Incident Reporting:** Tools for Jailers to document and track incidents.
-- **Cell Management:** Assign and reassign inmates to cells.
-- **Transfer Management:** Jailers and wardens request transfers; wardens approve or reject them and look up any prisoner's transfer history.
-- **Reporting:** Generate various reports for analytics and planning (Warden).
+- **Three roles, each with a live dashboard:**
+  - **Visitor:** Register, request visits (finding the prisoner by exact full name or prisoner ID; visitors cannot browse the prisoner list), view visitation history, read the guidelines.
+  - **Jailer:** Manage prisoners, assign and reassign cells, approve or deny visit requests, report incidents, request transfers.
+  - **Warden:** Add and deactivate jailers, add other wardens, approve or reject transfers and look up any prisoner's transfer history, manage the visitation guidelines, view incident-frequency and prisoner-demographics reports.
+- **Visitation management:** Visitors request visits; jailers work through a queue of pending requests. Only a pending request can be approved or denied.
+- **Incident reporting:** Jailers record and track incidents.
+- **Cell management:** Assign prisoners to cells and move them between cells, with capacity kept consistent.
+- **Transfers:** Jailers and wardens request transfers; wardens approve or reject them.
+- **CSV export:** Prisoner, incident and visit lists can be downloaded as CSV.
+- **Account security:** One login for every role, password reset by email, password rules, rate limits on login and reset, and every session ends when a password changes.
 
 ## Tech Stack
 
-- **Frontend:** React, React Router, Axios, Vite
-- **Backend:** Node.js, Express.js
-- **Database:** MongoDB (Atlas)
-- **Authentication:** JSON Web Tokens (JWT), optional Google sign-in for existing visitors
+- **Frontend:** React 18, React Router 7, Axios, Vite, Vitest
+- **Backend:** Node.js, Express, Mongoose, Jest, Supertest
+- **Database:** MongoDB (Atlas or local)
+- **Authentication:** JSON Web Tokens (JWT), bcrypt password hashing, optional Google sign-in for existing visitors
+- **Email:** Nodemailer (password reset emails)
 - **Styling:** Plain CSS with shared design tokens (`src/index.css`) and components (`src/components/ui.jsx`, `src/styles/ui.css`)
-- **Other:** Bcrypt (for password hashing), Dotenv (for environment variables), Cors (for cross-origin requests)
 
-## Installation
+## Project Structure
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/Uchiha292/Jail-Management-System-Web-Project.git
-    cd Jail-Management-System-Web-Project
-    ```
+```
+.
+├── .github/workflows/ci.yml   # CI: backend tests, frontend lint/tests/build
+└── jail-management-system/
+    ├── backend/
+    │   ├── app.js             # Express app (middleware + routes), used by the server and the tests
+    │   ├── index.js           # Connects to MongoDB and starts the server
+    │   ├── config/            # Database connection
+    │   ├── controllers/       # Request handlers, one per area
+    │   ├── middleware/        # Auth (JWT, roles) and rate limits
+    │   ├── models/            # Mongoose schemas
+    │   ├── routes/            # Express routers, mounted under /api/...
+    │   ├── services/          # Cell assignment, mailer, password rules
+    │   ├── scripts/           # seed, fix-data, check-routes
+    │   └── tests/             # unit/ and e2e/ (Jest)
+    └── frontend/
+        └── src/
+            ├── api/           # One file per backend area; every API call lives here
+            ├── components/    # Layouts, dashboards, shared UI
+            ├── lib/           # Auth, API config, date/CSV/dashboard helpers (+ tests)
+            ├── pages/         # auth/, public/, visitor/, jailer/, warden/, staff/
+            └── styles/
+```
 
-2.  Navigate to the project root directory.
+## Getting Started
+
+You need Node.js (22 is what CI uses) and a MongoDB database, such as a free MongoDB Atlas cluster.
+
+```bash
+git clone https://github.com/Uchiha292/Jail-Management-System-MERN-.git
+cd Jail-Management-System-MERN-/jail-management-system
+```
+
+Then set up the backend and the frontend, each in its own terminal.
 
 ## Backend Setup
 
-1.  Navigate to the `backend` directory:
+1.  Go to the backend and install its dependencies:
     ```bash
-    cd jail-management-system/backend
-    ```
-2.  Install backend dependencies:
-    ```bash
+    cd backend
     npm install
     ```
-3.  Create a `.env` file in the `backend` directory and add the environment variables as described below.
-4.  Start the backend server:
+2.  Copy `.env.example` to `.env` and fill it in (see [Environment Variables](#environment-variables)).
+3.  Start the server:
     ```bash
-    npm run dev  # restarts on file changes; use 'npm start' to run without watching
+    npm run dev   # restarts on file changes; 'npm start' runs without watching
     ```
-    The backend server should now be running on `http://localhost:5000`.
-5.  Optional: fill an empty database with sample data (a warden, jailers, visitors, prisoners in cells, transfers, incidents, visits and guidelines):
+    The API runs on `http://localhost:5000`.
+4.  Optional: fill an empty database with sample data (a warden, jailers, visitors, prisoners in cells, transfers, incidents, visits and guidelines):
     ```bash
     npm run seed
     ```
     It lists the accounts it creates; they all use the password `Password123!`. If the database already has data it changes nothing. `npm run seed -- --reset` deletes all existing data first.
-6.  Optional: run the backend tests (CI runs them on every pull request):
+5.  Optional: run the tests:
     ```bash
-    npm test            # both kinds
+    npm test            # unit and e2e
     npm run test:unit   # single modules (password rules, auth middleware, cell assignment, mailer, models), no database
     npm run test:e2e    # real HTTP requests to the whole API
+    npm run check:routes  # checks every route file loads
     ```
     The e2e tests run against a throwaway in-memory MongoDB, never the one in `.env`, and need no `.env`. The first run downloads a MongoDB binary (about 100 MB) and caches it.
 
 ## Frontend Setup
 
-1.  Navigate to the `frontend` directory:
+1.  Go to the frontend and install its dependencies:
     ```bash
-    cd jail-management-system/frontend
-    ```
-2.  Install frontend dependencies:
-    ```bash
+    cd frontend
     npm install
     ```
-3.  Start the frontend development server:
+2.  Start the development server:
     ```bash
     npm run dev
     ```
-    The frontend should now be running on `http://localhost:5173`.
-4.  Optional: run the unit tests for the date, dashboard-figure and CSV helpers in `src/lib` (CI runs them on every pull request):
+    The app runs on `http://localhost:5173`.
+3.  Other scripts:
     ```bash
-    npm test
+    npm test          # unit tests for the date, dashboard-figure and CSV helpers in src/lib
+    npm run lint      # ESLint, no warnings allowed
+    npm run build     # production build into dist/
+    npm run preview   # serve the production build locally
     ```
 
 ## Environment Variables
 
-Copy `backend/.env.example` to `backend/.env` and fill in your own values. **Never commit `.env`** — it is git-ignored.
+### Backend (`backend/.env`)
+
+Copy `backend/.env.example` to `backend/.env` and fill in your own values. **Never commit `.env`**: it is git-ignored.
 
 ```env
 PORT=5000
 CORS_ORIGIN=http://localhost:5173   # frontend address(es), comma-separated
 MONGO_URI=mongodb+srv://<user>:<password>@<cluster-host>/<db-name>
-GOOGLE_CLIENT_ID=<your-google-client-id>   # optional
 JWT_SECRET=<random 64-char hex>
-FRONTEND_URL=http://localhost:5173   # optional: where password reset links point
+GOOGLE_CLIENT_ID=                   # optional: Google sign-in
+FRONTEND_URL=http://localhost:5173  # optional: where password reset links point
 SMTP_HOST=   SMTP_PORT=587   SMTP_USER=   SMTP_PASS=   MAIL_FROM=   # optional: email for password resets
-TRUST_PROXY=   # set to 1 when deployed behind a proxy (Render, Heroku, nginx)
+TRUST_PROXY=                        # set to 1 when deployed behind a proxy (Render, Heroku, nginx)
 ```
 
 Generate `JWT_SECRET` with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI` or `JWT_SECRET` is missing.
 
-Everyone logs in at `/login` with email and password; the server finds whether the account is a warden, jailer or visitor (an email with several kinds of account is asked which to use). "Forgot password?" emails a link that works once, for 30 minutes. Without `SMTP_HOST`, the backend prints that email, link included, to its console instead of sending it, which is enough for local development.
+### Frontend (`frontend/.env`, optional)
 
-New passwords (sign-up, adding a jailer or warden, reset) need at least 8 characters, and common passwords or the email address itself are refused; see `backend/services/passwordRules.js`. Older, shorter passwords still log in until they are changed.
+The frontend talks to `http://localhost:5000` by default. To use another backend address, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL` (then restart `npm run dev` or rebuild). If the frontend itself is served from a different address, add it to the backend's `CORS_ORIGIN`. Vite bakes these values into the build, so never put secrets in this file.
 
-Login, password reset and sign-up are rate limited per address: for example 10 wrong passwords for one email in 15 minutes, or 3 reset emails to one address per hour, after which the API answers 429 with how long to wait. The counts live in the server's memory, so a restart clears them. When the API runs behind a proxy, set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's address and one person's typos lock out everyone.
+### Google sign-in (optional)
 
-Google sign-in is optional. It lets a visitor who already has an account sign in with a Google account that uses the same email; it cannot create an account, because registration needs a CNIC and contact number. To turn it on, create an OAuth client ID of type "Web application" in Google Cloud Console, add `http://localhost:5173` (and your deployed frontend address) to its authorised JavaScript origins, and set the same ID as `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`. Leave both empty to run without it.
+Google sign-in lets a visitor who already has an account sign in with a Google account that uses the same email. It cannot create an account, because registration needs a CNIC and contact number. To turn it on, create an OAuth client ID of type "Web application" in Google Cloud Console, add `http://localhost:5173` (and your deployed frontend address) to its authorised JavaScript origins, and set the same ID as `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`. Leave both empty to run without it.
 
-The frontend talks to `http://localhost:5000` by default. To use another backend address, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL` (then restart `npm run dev` or rebuild). If the frontend itself is served from a different address, add it to the backend's `CORS_ORIGIN`.
+## Accounts and Sign-in
 
-### Upgrading an existing database
+- **First warden:** On a new, empty database, open `/register/warden` to create the first warden account. Once one warden exists, only a logged-in warden can add more. (Or run `npm run seed` to get sample accounts.)
+- **Jailers** are added by a warden from *Manage Jailers*. **Visitors** register themselves at `/register`.
+- **Login:** Everyone logs in at `/login` with email and password; the server works out whether the account is a warden, jailer or visitor (an email with several kinds of account is asked which to use).
+- **Password reset:** "Forgot password?" emails a link that works once, for 30 minutes. Without `SMTP_HOST`, the backend prints that email, link included, to its console instead of sending it, which is enough for local development. Changing a password ends every existing session for that account.
+- **Password rules:** New passwords (sign-up, adding a jailer or warden, reset) need at least 8 characters, and common passwords or the email address itself are refused; see `backend/services/passwordRules.js`. Older, shorter passwords still log in until they are changed.
+- **Rate limits:** Login, password reset and sign-up are rate limited per address: for example 10 wrong passwords for one email in 15 minutes, or 3 reset emails to one address per hour, after which the API answers 429 with how long to wait. The counts live in the server's memory, so a restart clears them. When the API runs behind a proxy, set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's address and one person's typos lock out everyone.
 
-Databases created before the schema fixes may hold emails with capital letters (those accounts could no longer sign in) prisoners whose `cellNumber` disagrees with the cell that lists them, and transfers saved with the old `approved` flag instead of a `status` (those do not show as pending until fixed). From `backend`, run `npm run fix:data` to see what would change, then `npm run fix:data -- --apply` to change it. Anything it cannot decide by itself, such as two accounts whose emails differ only by case, is listed for you to fix by hand.
+## Upgrading an Existing Database
+
+Databases created before the schema fixes may hold emails with capital letters (those accounts could no longer sign in), prisoners whose `cellNumber` disagrees with the cell that lists them, and transfers saved with the old `approved` flag instead of a `status` (those do not show as pending until fixed). From `backend`, run `npm run fix:data` to see what would change, then `npm run fix:data -- --apply` to change it. Anything it cannot decide by itself, such as two accounts whose emails differ only by case, is listed for you to fix by hand.
+
+## Continuous Integration
+
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every pull request and every push to `main`:
+
+- **Backend:** route files load, unit tests, e2e tests (in-memory MongoDB).
+- **Frontend:** lint, unit tests (in two far-apart time zones, to catch date bugs), production build.
