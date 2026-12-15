@@ -18,6 +18,10 @@
 //   7. Reports ages and cell capacities that are not whole numbers, and a
 //      visitor's duplicate pending requests for one prisoner and day (the
 //      database refuses to build its index on them until one is decided).
+//   8. Reads each prisoner's sentence text ("5 years", "Life") into months,
+//      sets the admission day to the day the record was created where none is
+//      recorded, and works out the release date. A sentence it cannot read is
+//      reported; set it from the Prisoners page.
 //
 // Anything it cannot decide on its own (two accounts that differ only by case,
 // a prisoner listed in two cells, an unknown status, two pending transfers for
@@ -203,6 +207,24 @@ const checkDuplicateVisits = async () => {
   }
 };
 
+const fixSentences = async () => {
+  const missing = { $or: [{ admittedOn: { $exists: false } }, { lifeSentence: { $exists: false } }] };
+  for (const prisoner of await Prisoner.find(missing)) {
+    // The schema's validate hook reads the text and works out the dates.
+    await prisoner.validate().catch(() => {});
+    if (!prisoner.lifeSentence && prisoner.sentenceMonths == null) {
+      problems.push(`prisoner ${prisoner.name} (${prisoner._id}): can't read the sentence "${prisoner.sentenceDuration}"; edit it on the Prisoners page`);
+    }
+    const set = { admittedOn: prisoner.admittedOn, lifeSentence: prisoner.lifeSentence, sentenceDuration: prisoner.sentenceDuration };
+    if (prisoner.sentenceMonths != null) set.sentenceMonths = prisoner.sentenceMonths;
+    if (prisoner.releaseDate) set.releaseDate = prisoner.releaseDate;
+    const release = prisoner.lifeSentence ? "life" : prisoner.releaseDate?.toISOString().slice(0, 10) ?? "unknown";
+    await change(`prisoner ${prisoner.name} (${prisoner._id}): sentence "${prisoner.sentenceDuration}", admitted ${set.admittedOn.toISOString().slice(0, 10)}, release ${release}`, () =>
+      Prisoner.collection.updateOne({ _id: prisoner._id }, { $set: set })
+    );
+  }
+};
+
 (async () => {
   if (!process.env.MONGO_URI) {
     console.error("MONGO_URI is not set (backend/.env).");
@@ -221,6 +243,7 @@ const checkDuplicateVisits = async () => {
   await fixCellNumbers();
   await checkWholeNumbers();
   await checkDuplicateVisits();
+  await fixSentences();
 
   console.log(`\n${changes} change(s) ${apply ? "made" : "to make"}.`);
   if (problems.length > 0) {

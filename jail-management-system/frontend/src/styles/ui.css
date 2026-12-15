@@ -949,3 +949,37 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Filters beside the search box (prisoner list) */
+.ui-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-filters .ui-input {
+  width: auto;
+}
+
+/* Previous / next under a paged table */
+.ui-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ui-pager-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* A checkbox with its label on one line */
+.ui-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}

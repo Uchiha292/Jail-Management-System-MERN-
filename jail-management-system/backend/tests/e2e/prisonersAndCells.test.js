@@ -363,3 +363,147 @@ describe("deleting a prisoner", () => {
     expect(rejected.decisionDate).toBeInstanceOf(Date);
   });
 });
+
+describe("sentences and release dates", () => {
+  const day = (offset) => {
+    const date = new Date();
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+  };
+
+  test("a sentence in months gives the text and the release date", async () => {
+    const res = await addPrisoner({ sentenceDuration: undefined, sentenceMonths: 30, admittedOn: "2026-01-31" });
+    expect(res.status).toBe(201);
+    expect(res.body.prisoner).toMatchObject({
+      sentenceMonths: 30,
+      lifeSentence: false,
+      sentenceDuration: "2 years 6 months",
+      admittedOn: "2026-01-31T00:00:00.000Z",
+      releaseDate: "2028-07-31T00:00:00.000Z",
+    });
+  });
+
+  test("sentence text from older clients is read into months; life has no release date", async () => {
+    const text = await addPrisoner({ sentenceDuration: "1 year 6 months" });
+    expect(text.body.prisoner).toMatchObject({ sentenceMonths: 18, sentenceDuration: "1 year 6 months" });
+
+    const life = await addPrisoner({ sentenceDuration: undefined, lifeSentence: true });
+    expect(life.body.prisoner).toMatchObject({ lifeSentence: true, sentenceDuration: "Life" });
+    expect(life.body.prisoner.releaseDate).toBeUndefined();
+    expect(life.body.prisoner.sentenceMonths).toBeUndefined();
+  });
+
+  test("admission defaults to today", async () => {
+    const res = await addPrisoner();
+    expect(res.body.prisoner.admittedOn).toBe(`${day(0)}T00:00:00.000Z`);
+  });
+
+  test.each([
+    ["an unreadable sentence", { sentenceDuration: "ten years" }],
+    ["no sentence", { sentenceDuration: undefined }],
+    ["0 months", { sentenceDuration: undefined, sentenceMonths: 0 }],
+    ["2.5 months", { sentenceDuration: undefined, sentenceMonths: 2.5 }],
+    ["an admission date in the future", { admittedOn: day(1) }],
+    ["an invalid admission date", { admittedOn: "someday" }],
+  ])("%s is refused", async (_, fields) => {
+    expect((await addPrisoner(fields)).status).toBe(400);
+    expect(await Prisoner.countDocuments()).toBe(0);
+  });
+
+  test("updating the sentence or admission day moves the release date; life clears it", async () => {
+    const id = (await addPrisoner({ sentenceDuration: "2 years", admittedOn: "2025-03-10" })).body.prisoner._id;
+    const edit = (body) => api().put(`/api/prisoners/${id}`).set(auth).send(body);
+
+    expect((await edit({ sentenceMonths: 36 })).body.prisoner).toMatchObject({ sentenceDuration: "3 years", releaseDate: "2028-03-10T00:00:00.000Z" });
+    expect((await edit({ admittedOn: "2025-04-10" })).body.prisoner.releaseDate).toBe("2028-04-10T00:00:00.000Z");
+    expect((await edit({ sentenceDuration: "5 years" })).body.prisoner.sentenceMonths).toBe(60);
+
+    const life = (await edit({ lifeSentence: true })).body.prisoner;
+    expect(life).toMatchObject({ lifeSentence: true, sentenceDuration: "Life" });
+    expect(life.releaseDate).toBeUndefined();
+
+    expect((await edit({ sentenceDuration: "soon" })).status).toBe(400);
+    expect((await edit({ name: "Renamed" })).body.prisoner).toMatchObject({ name: "Renamed", lifeSentence: true });
+  });
+
+  test("a record saved with only the text gets months and a release date on its next save", async () => {
+    const [old] = await Prisoner.collection.insertMany([{ name: "Old", age: 40, crime: "Theft", sentenceDuration: "4 years" }]).then((r) => Object.values(r.insertedIds));
+    const res = await api().put(`/api/prisoners/${old}`).set(auth).send({ age: 41 });
+    expect(res.body.prisoner).toMatchObject({ sentenceMonths: 48, age: 41 });
+    expect(res.body.prisoner.admittedOn).toBeDefined(); // the day the record was created
+    expect(res.body.prisoner.releaseDate).toBeDefined();
+  });
+});
+
+describe("the prisoner list", () => {
+  const seed = async () => {
+    await addCell("A1", 5);
+    await addCell("B1", 5);
+    await addPrisoner({ name: "ali khan", age: 24, crime: "Theft", sentenceDuration: "2 years", admittedOn: "2025-01-01", cellNumber: "B1" });
+    await addPrisoner({ name: "Bilal", age: 25, crime: "Fraud", sentenceDuration: "1 year", admittedOn: "2025-01-01", cellNumber: "A1" });
+    await addPrisoner({ name: "Chand", age: 44, crime: "Murder", sentenceDuration: "Life" });
+    await addPrisoner({ name: "Daud", age: 45, crime: "Car theft", sentenceDuration: "6 months", admittedOn: "2025-01-01" });
+  };
+  const list = (query) => api().get("/api/prisoners").query(query).set(auth);
+  const names = (res) => (res.body.prisoners ?? res.body).map((p) => p.name);
+
+  test("without paging, answers every prisoner by name, as before", async () => {
+    await seed();
+    const res = await list({});
+    expect(Array.isArray(res.body)).toBe(true);
+    expect(names(res)).toEqual(["ali khan", "Bilal", "Chand", "Daud"]); // letter case ignored
+  });
+
+  test("searches name, crime and cell", async () => {
+    await seed();
+    expect(names(await list({ q: "THEFT" }))).toEqual(["ali khan", "Daud"]);
+    expect(names(await list({ q: "b1" }))).toEqual(["ali khan"]);
+    expect(names(await list({ q: ".*" }))).toEqual([]);
+  });
+
+  test("filters by cell, no cell, and age group", async () => {
+    await seed();
+    expect(names(await list({ cell: "a1" }))).toEqual(["Bilal"]);
+    expect(names(await list({ cell: "none" }))).toEqual(["Chand", "Daud"]);
+    expect(names(await list({ ageGroup: "under-25" }))).toEqual(["ali khan"]);
+    expect(names(await list({ ageGroup: "25-44" }))).toEqual(["Bilal", "Chand"]);
+    expect(names(await list({ ageGroup: "45-plus", cell: "none" }))).toEqual(["Daud"]);
+  });
+
+  test("sorts by age, cell, release date and newest", async () => {
+    await seed();
+    expect(names(await list({ sort: "age", order: "desc" }))).toEqual(["Daud", "Chand", "Bilal", "ali khan"]);
+    expect(names(await list({ sort: "cell" }))).toEqual(["Bilal", "ali khan", "Chand", "Daud"]); // no cell last
+    expect(names(await list({ sort: "release" }))).toEqual(["Daud", "Bilal", "ali khan", "Chand"]); // life last
+    expect(names(await list({ sort: "release", order: "desc" }))).toEqual(["ali khan", "Bilal", "Daud", "Chand"]);
+    expect(names(await list({ sort: "newest" }))).toEqual(["Daud", "Chand", "Bilal", "ali khan"]);
+  });
+
+  test("pages", async () => {
+    await seed();
+    const first = await list({ page: 1, pageSize: 3 });
+    expect(first.body).toMatchObject({ total: 4, page: 1, pageSize: 3, pages: 2 });
+    expect(names(first)).toEqual(["ali khan", "Bilal", "Chand"]);
+    expect(names(await list({ page: 2, pageSize: 3 }))).toEqual(["Daud"]);
+    expect(names(await list({ page: 3, pageSize: 3 }))).toEqual([]);
+
+    const filtered = await list({ page: 1, cell: "none" });
+    expect(filtered.body).toMatchObject({ total: 2, pageSize: 25, pages: 1 });
+
+    const empty = await list({ page: 1, q: "nobody" });
+    expect(empty.body).toMatchObject({ prisoners: [], total: 0, pages: 1 });
+  });
+
+  test.each([
+    [{ sort: "height" }],
+    [{ order: "up" }],
+    [{ ageGroup: "old" }],
+    [{ page: 0 }],
+    [{ page: "x" }],
+    [{ page: 1, pageSize: 101 }],
+    [{ page: 1, pageSize: 0 }],
+  ])("refuses %p", async (query) => {
+    expect((await list(query)).status).toBe(400);
+  });
+});
