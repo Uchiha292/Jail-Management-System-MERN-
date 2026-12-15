@@ -54,7 +54,8 @@ axios.interceptors.request.use((config) => {
 });
 
 // An expired or revoked token, or a deactivated account, comes back as 401:
-// log out and go to the login page, saying why when the account was deactivated.
+// log out and go to the login page, saying why when the account was
+// deactivated or its password was changed.
 // (Login requests themselves also return 401 for a wrong password, so skip those.)
 axios.interceptors.response.use(
   (response) => response,
@@ -62,7 +63,7 @@ axios.interceptors.response.use(
     const isLoginRequest = /\/login$/.test(error.config?.url ?? '');
     if (error.response?.status === 401 && !isLoginRequest) {
       clearAuth();
-      const reason = error.response.data?.code === 'ACCOUNT_DEACTIVATED' ? '?reason=deactivated' : '';
+      const reason = { ACCOUNT_DEACTIVATED: '?reason=deactivated', SESSION_ENDED: '?reason=password-changed' }[error.response.data?.code] ?? '';
       window.location.assign(LOGIN_PATH + reason);
     }
     return Promise.reject(error);
