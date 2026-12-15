@@ -43,14 +43,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: jail-management-system/frontend/my-app
+        working-directory: jail-management-system/frontend
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: jail-management-system/frontend/my-app/package-lock.json
+          cache-dependency-path: jail-management-system/frontend/package-lock.json
       - run: npm ci
       - name: Lint
         run: npm run lint

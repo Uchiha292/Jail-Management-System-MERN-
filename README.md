@@ -80,9 +80,9 @@ A comprehensive web application built using the MERN stack (MongoDB, Express.js,
 
 ## Frontend Setup
 
-1.  Navigate to the `frontend/my-app` directory:
+1.  Navigate to the `frontend` directory:
     ```bash
-    cd jail-management-system/frontend/my-app
+    cd jail-management-system/frontend
     ```
 2.  Install frontend dependencies:
     ```bash
@@ -121,9 +121,9 @@ New passwords (sign-up, adding a jailer or warden, reset) need at least 8 charac
 
 Login, password reset and sign-up are rate limited per address: for example 10 wrong passwords for one email in 15 minutes, or 3 reset emails to one address per hour, after which the API answers 429 with how long to wait. The counts live in the server's memory, so a restart clears them. When the API runs behind a proxy, set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's address and one person's typos lock out everyone.
 
-Google sign-in is optional. It lets a visitor who already has an account sign in with a Google account that uses the same email; it cannot create an account, because registration needs a CNIC and contact number. To turn it on, create an OAuth client ID of type "Web application" in Google Cloud Console, add `http://localhost:5173` (and your deployed frontend address) to its authorised JavaScript origins, and set the same ID as `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/my-app/.env`. Leave both empty to run without it.
+Google sign-in is optional. It lets a visitor who already has an account sign in with a Google account that uses the same email; it cannot create an account, because registration needs a CNIC and contact number. To turn it on, create an OAuth client ID of type "Web application" in Google Cloud Console, add `http://localhost:5173` (and your deployed frontend address) to its authorised JavaScript origins, and set the same ID as `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`. Leave both empty to run without it.
 
-The frontend talks to `http://localhost:5000` by default. To use another backend address, copy `frontend/my-app/.env.example` to `frontend/my-app/.env` and set `VITE_API_URL` (then restart `npm run dev` or rebuild). If the frontend itself is served from a different address, add it to the backend's `CORS_ORIGIN`.
+The frontend talks to `http://localhost:5000` by default. To use another backend address, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL` (then restart `npm run dev` or rebuild). If the frontend itself is served from a different address, add it to the backend's `CORS_ORIGIN`.
 
 ### Upgrading an existing database
 
