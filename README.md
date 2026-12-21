@@ -69,6 +69,8 @@ A web application built on the MERN stack (MongoDB, Express.js, React, Node.js) 
 
 You need Node.js (22 is what CI uses) and a MongoDB database, such as a free MongoDB Atlas cluster.
 
+The backend uses transactions (moving a prisoner between cells, deleting a prisoner), which MongoDB only allows on a replica set. Atlas clusters always are one. A local `mongod` must be started as a one-member replica set: run it with `--replSet rs0`, then run `mongosh --eval "rs.initiate()"` once. Without that, those requests fail with a server error.
+
 ```bash
 git clone https://github.com/Uchiha292/Jail-Management-System-MERN-.git
 cd Jail-Management-System-MERN-/jail-management-system
@@ -101,7 +103,7 @@ Then set up the backend and the frontend, each in its own terminal.
     npm run test:e2e    # real HTTP requests to the whole API
     npm run check:routes  # checks every route file loads
     ```
-    The e2e tests run against a throwaway in-memory MongoDB, never the one in `.env`, and need no `.env`. The first run downloads a MongoDB binary (about 100 MB) and caches it.
+    The e2e tests run against a throwaway in-memory MongoDB (a one-member replica set, for transactions), never the one in `.env`, and need no `.env`. The first run downloads a MongoDB binary (about 100 MB) and caches it.
 
 ## Frontend Setup
 

@@ -5,6 +5,9 @@ jest.mock("../../models/Cell", () => ({
   updateMany: jest.fn(),
 }));
 
+// No database here, so no transaction: run the work directly.
+jest.mock("../../services/transaction", () => ({ inTransaction: (fn) => fn() }));
+
 const mongoose = require("mongoose");
 const Cell = require("../../models/Cell");
 const { assignCell, CellAssignmentError } = require("../../services/cellAssignment");
