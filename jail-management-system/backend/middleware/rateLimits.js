@@ -99,4 +99,17 @@ const signUpLimits = [
   }),
 ];
 
-module.exports = { loginLimits, googleLoginLimits, forgotPasswordLimits, resetPasswordLimits, signUpLimits };
+// Visit requests: 20 per signed-in visitor per hour, counted by account (the
+// route checks the login first). Requests refused for a reason (a duplicate,
+// a full queue) don't count.
+const visitRequestLimits = [
+  limit({
+    windowMs: HOUR,
+    limit: 20,
+    key: (req) => `visitor|${req.user.id}`,
+    message: "Too many visit requests.",
+    skipFailedRequests: true,
+  }),
+];
+
+module.exports = { visitRequestLimits, loginLimits, googleLoginLimits, forgotPasswordLimits, resetPasswordLimits, signUpLimits };

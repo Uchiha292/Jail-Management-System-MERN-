@@ -120,3 +120,34 @@ describe("sign-up", () => {
     expect((await post("/api/visitors/register", form(10), "198.51.100.30")).status).toBe(201);
   });
 });
+
+describe("visit requests", () => {
+  test("a visitor can send 20 an hour, from any address", async () => {
+    const Prisoner = require("../../models/Prisoner");
+    const VisitationRequest = require("../../models/VisitationRequest");
+    const { dayFromToday } = require("./helpers");
+    const visitor = await createVisitor();
+    const prisoner = await Prisoner.create({ name: "Jane Roe", age: 40, crime: "Fraud", sentenceDuration: "3 years" });
+    const send = (i, from) =>
+      api().post("/api/visitation-request/request").set("X-Forwarded-For", from).set(visitor.auth)
+        .send({ prisonerId: prisoner._id, visitDate: dayFromToday(1 + (i % 60)) });
+
+    const statuses = await repeat(20, async (i) => {
+      const res = await send(i, `198.51.100.${i}`);
+      // Keep the open-request cap out of the way
+      await VisitationRequest.updateMany({}, { status: "Denied" });
+      return res;
+    });
+    expect(statuses).toEqual(Array(20).fill(201));
+
+    const blocked = await send(20, "198.51.100.200");
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.message).toMatch(/^Too many visit requests\./);
+
+    // Someone else is not affected
+    const other = await createVisitor();
+    const res = await api().post("/api/visitation-request/request").set(other.auth)
+      .send({ prisonerId: prisoner._id, visitDate: dayFromToday(2) });
+    expect(res.status).toBe(201);
+  });
+});

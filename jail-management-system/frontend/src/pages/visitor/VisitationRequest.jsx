@@ -4,7 +4,10 @@ import { lookupPrisoners } from '../../api/prisoners';
 import { getVisitHistory, requestVisit } from '../../api/visitationRequests';
 import Alert from '../../components/Alert';
 import { getAuth } from '../../lib/auth';
-import { formatDay, todayUtcKey } from '../../lib/dates';
+import { formatDay, todayUtcKey, utcKeyInDays } from '../../lib/dates';
+
+// The furthest ahead a visit can be booked; the server refuses later days.
+const MAX_DAYS_AHEAD = 90;
 
 // The end of an ID, to tell apart two prisoners with the same name.
 const shortId = (id) => id.slice(-6).toUpperCase();
@@ -195,11 +198,12 @@ function VisitationRequest() {
             type="date"
             className="ui-input"
             min={todayUtcKey()}
+            max={utcKeyInDays(MAX_DAYS_AHEAD)}
             value={visitDate}
             onChange={(e) => setVisitDate(e.target.value)}
             required
           />
-          <p className="ui-hint">Visit days follow UTC: the earliest you can choose is today in UTC.</p>
+          <p className="ui-hint">Visit days follow UTC: you can choose from today in UTC up to {MAX_DAYS_AHEAD} days ahead.</p>
         </div>
         <div className="ui-actions" style={{ marginTop: 0 }}>
           <button type="submit" className="ui-button ui-button--primary" disabled={saving || !prisoner}>

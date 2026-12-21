@@ -2,6 +2,12 @@ const mongoose = require('mongoose');
 
 const VISIT_STATUSES = ['Pending', 'Approved', 'Denied', 'Cancelled'];
 
+// How far ahead a visit can be booked, in days, and how many requests a
+// visitor may have waiting for a decision at once. Both keep one account from
+// filling the staff review queue.
+const MAX_DAYS_AHEAD = 90;
+const MAX_OPEN_REQUESTS = 10;
+
 // What staff can decide on a request.
 const DECISIONS = ['Approved', 'Denied'];
 
@@ -81,6 +87,8 @@ module.exports = VisitationRequest;
 module.exports.VISIT_STATUSES = VISIT_STATUSES;
 module.exports.NEXT_STATUSES = NEXT_STATUSES;
 module.exports.DECISIONS = DECISIONS;
+module.exports.MAX_DAYS_AHEAD = MAX_DAYS_AHEAD;
+module.exports.MAX_OPEN_REQUESTS = MAX_OPEN_REQUESTS;
 module.exports.VisitTransitionError = VisitTransitionError;
 module.exports.startOfToday = startOfToday;
 module.exports.startOfDay = startOfDay;

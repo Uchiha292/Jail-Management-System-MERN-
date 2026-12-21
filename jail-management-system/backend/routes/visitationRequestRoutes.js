@@ -2,6 +2,7 @@
 // staff can also manage individual requests by ID.
 const express = require("express");
 const { requireRole, STAFF, ROLES } = require("../middleware/authMiddleware");
+const { visitRequestLimits } = require("../middleware/rateLimits");
 const {
   createRequest,
   getHistoryByVisitorEmail,
@@ -13,7 +14,7 @@ const {
 
 const router = express.Router();
 
-router.post("/request", requireRole(ROLES.VISITOR), createRequest);
+router.post("/request", requireRole(ROLES.VISITOR), visitRequestLimits, createRequest);
 router.get("/history/:visitorEmail", requireRole(ROLES.VISITOR, ...STAFF), getHistoryByVisitorEmail);
 
 // Managing requests is a staff job

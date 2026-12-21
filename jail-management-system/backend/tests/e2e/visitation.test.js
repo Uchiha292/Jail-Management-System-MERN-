@@ -268,3 +268,34 @@ test("staff cannot set a status other than Approved or Denied by ID", async () =
   }
   expect((await VisitationRequest.findById(id)).status).toBe("Pending");
 });
+
+describe("limits on booking", () => {
+  test("a visit can be booked up to 90 days ahead, not further", async () => {
+    expect((await book({ visitDate: dayFromToday(90) })).status).toBe(201);
+    const tooFar = await book({ visitDate: dayFromToday(91) });
+    expect(tooFar.status).toBe(400);
+    expect(tooFar.body.message).toMatch(/90 days ahead/);
+  });
+
+  test("a visitor may have 10 requests waiting; decided or past ones don't count", async () => {
+    for (let i = 1; i <= 10; i++) expect((await book({ visitDate: dayFromToday(i) })).status).toBe(201);
+
+    const eleventh = await book({ visitDate: dayFromToday(11) });
+    expect(eleventh.status).toBe(409);
+    expect(eleventh.body.message).toMatch(/10 requests waiting/);
+
+    // Another visitor is not affected
+    const other = await createVisitor();
+    expect((await book({ visitDate: dayFromToday(11) }, other)).status).toBe(201);
+
+    // Once one is decided, there is room again
+    const first = await VisitationRequest.findOne({ visitorId: visitor.account._id, visitDate: new Date(dayFromToday(1)) });
+    await review("deny", first._id);
+    expect((await book({ visitDate: dayFromToday(11) })).status).toBe(201);
+
+    // Full again; a pending request whose day has passed does not count
+    expect((await book({ visitDate: dayFromToday(12) })).status).toBe(409);
+    await VisitationRequest.updateOne({ visitorId: visitor.account._id, visitDate: new Date(dayFromToday(2)) }, { visitDate: new Date(dayFromToday(-2)) });
+    expect((await book({ visitDate: dayFromToday(12) })).status).toBe(201);
+  });
+});
