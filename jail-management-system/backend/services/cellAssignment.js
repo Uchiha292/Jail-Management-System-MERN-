@@ -16,10 +16,15 @@ class CellAssignmentError extends Error {
 // taking them out of any other cell. An empty cellNo takes them out of every
 // cell. Throws CellAssignmentError (404 no such cell, 400 cell full).
 const assignCell = async (prisoner, cellNo) => {
+  // Only text, or nothing: an object such as { $ne: "x" } would reach the
+  // query below as an operator and pick some other cell.
+  if (cellNo != null && typeof cellNo !== "string") {
+    throw new CellAssignmentError(400, "The cell number must be text.");
+  }
   const id = prisoner._id;
   let storedCellNo; // as the cell spells it ("a-1" was asked, "A-1" is stored)
 
-  if (typeof cellNo === "string" ? cellNo.trim() : cellNo) {
+  if (cellNo?.trim()) {
     const cell = await Cell.findOne({ cellNo });
     if (!cell) {
       throw new CellAssignmentError(404, `Cell ${cellNo} does not exist`);

@@ -102,3 +102,15 @@ test.each([null, undefined, ""])("an empty cell number (%p) takes the prisoner o
   expect(prisoner.cellNumber).toBeUndefined();
   expect(prisoner.save).toHaveBeenCalled();
 });
+
+test.each([[{ $ne: "x" }], [["A1"]], [7]])("a cell number of %p is refused before any query", async (cellNo) => {
+  const prisoner = fakePrisoner("B2");
+
+  const error = await assignCell(prisoner, cellNo).catch((e) => e);
+
+  expect(error).toBeInstanceOf(CellAssignmentError);
+  expect(error.status).toBe(400);
+  expect(Cell.findOne).not.toHaveBeenCalled();
+  expect(Cell.updateMany).not.toHaveBeenCalled();
+  expect(prisoner.save).not.toHaveBeenCalled();
+});

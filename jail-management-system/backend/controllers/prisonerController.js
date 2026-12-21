@@ -54,6 +54,10 @@ const addPrisoner = async (req, res) => {
   const admitted = readAdmittedOn(req.body.admittedOn);
   const badInput = sentence.problem || admitted?.problem;
   if (badInput) return res.status(400).json({ message: badInput });
+  // Checked before the lookup below, where an object would act as a query operator
+  if (cellNumber != null && typeof cellNumber !== "string") {
+    return res.status(400).json({ message: "The cell number must be text." });
+  }
 
   try {
     // Check the cell before saving, so a bad cell number doesn't leave a

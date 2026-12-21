@@ -194,6 +194,20 @@ describe("cells", () => {
     expect(await occupants("A1")).toHaveLength(1);
   });
 
+  // An object would reach Cell.findOne as a query operator and pick any cell
+  test.each([[{ $ne: "NOPE" }], [{ $regex: "." }], [["A1"]], [7]])("a cell number of %p is refused", async (cellNumber) => {
+    await addCell("A1", 5);
+    const added = await addPrisoner({ cellNumber });
+    expect(added.status).toBe(400);
+    expect(await Prisoner.countDocuments()).toBe(0);
+
+    const id = (await addPrisoner()).body.prisoner._id;
+    const moved = await api().put(`/api/prisoners/${id}`).set(auth).send({ cellNumber });
+    expect(moved.status).toBe(400);
+    expect(await occupants("A1")).toEqual([]);
+    expect(await cellOf(id)).toBeUndefined();
+  });
+
   test("removing a prisoner from a cell clears their cell number", async () => {
     const cell = (await addCell("A1", 2)).body;
     const id = (await addPrisoner({ cellNumber: "A1" })).body.prisoner._id;
