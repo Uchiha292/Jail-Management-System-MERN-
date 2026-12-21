@@ -1,13 +1,19 @@
 const mongoose = require('mongoose');
 
-const VISIT_STATUSES = ['Pending', 'Approved', 'Denied'];
+const VISIT_STATUSES = ['Pending', 'Approved', 'Denied', 'Cancelled'];
+
+// What staff can decide on a request.
+const DECISIONS = ['Approved', 'Denied'];
 
 // Which status a request may move to from each status. A request starts
-// Pending and is decided once; Approved and Denied are final.
+// Pending and is decided once. An approved visit is Cancelled when the
+// prisoner is transferred away before it (see the transfer controller);
+// Denied and Cancelled are final.
 const NEXT_STATUSES = {
   Pending: ['Approved', 'Denied'],
-  Approved: [],
+  Approved: ['Cancelled'],
   Denied: [],
+  Cancelled: [],
 };
 
 const VisitationRequestSchema = new mongoose.Schema({
@@ -74,6 +80,7 @@ const VisitationRequest = mongoose.model('VisitationRequest', VisitationRequestS
 module.exports = VisitationRequest;
 module.exports.VISIT_STATUSES = VISIT_STATUSES;
 module.exports.NEXT_STATUSES = NEXT_STATUSES;
+module.exports.DECISIONS = DECISIONS;
 module.exports.VisitTransitionError = VisitTransitionError;
 module.exports.startOfToday = startOfToday;
 module.exports.startOfDay = startOfDay;

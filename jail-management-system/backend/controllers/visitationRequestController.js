@@ -5,7 +5,7 @@ const Prisoner = require("../models/Prisoner");
 const Transfer = require("../models/Transfer");
 const { ROLES } = require("../middleware/authMiddleware");
 
-const { VISIT_STATUSES, VisitTransitionError, startOfToday, startOfDay } = VisitationRequest;
+const { DECISIONS, VisitTransitionError, startOfToday, startOfDay } = VisitationRequest;
 
 const DUPLICATE_VISIT = "You have already requested a visit to this prisoner on that day.";
 
@@ -186,8 +186,8 @@ const updateRequestStatus = async (req, res) => {
     return res.status(400).json({ message: "Invalid request ID format." });
   }
 
-  if (!VISIT_STATUSES.includes(status)) {
-    return res.status(400).json({ message: `status must be one of: ${VISIT_STATUSES.join(", ")}.` });
+  if (!DECISIONS.includes(status)) {
+    return res.status(400).json({ message: `status must be one of: ${DECISIONS.join(", ")}.` });
   }
 
   try {

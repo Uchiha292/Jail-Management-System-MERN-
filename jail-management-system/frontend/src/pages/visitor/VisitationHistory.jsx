@@ -10,6 +10,7 @@ const STATUS_NOTE = {
   Pending: 'Waiting for staff to review',
   Approved: 'Approved',
   Denied: 'Not approved',
+  Cancelled: 'Cancelled: the prisoner is transferred to another facility',
 };
 
 const VisitTable = ({ visits, upcoming }) => (

@@ -210,6 +210,39 @@ describe("after an approved transfer", () => {
     expect((await review("approve", before)).status).toBe(200);
   });
 
+  test("approving it cancels approved visits from that day on and keeps earlier ones", async () => {
+    const before = (await book({ visitDate: dayFromToday(2) })).body.request._id;
+    const after = (await book({ visitDate: dayFromToday(6) })).body.request._id;
+    await review("approve", before);
+    await review("approve", after);
+
+    const approved = await approveTransfer(5);
+    expect(approved.body).toMatchObject({ visitsDenied: 0, visitsCancelled: 1 });
+
+    expect((await VisitationRequest.findById(before)).status).toBe("Approved");
+    expect((await VisitationRequest.findById(after)).status).toBe("Cancelled");
+    // A cancelled visit is final
+    expect((await review("deny", after)).status).toBe(409);
+  });
+
+  test("a visit approved at the same moment as the transfer does not survive it", async () => {
+    for (let i = 0; i < 10; i++) {
+      const visit = await VisitationRequest.create({ visitorId: visitor.account._id, prisonerId: prisoner._id, visitDate: dayFromToday(6 + i) });
+      const warden = await createWarden();
+      const transfer = await Transfer.create({ prisoner: prisoner._id, fromFacility: "A", toFacility: "B", transferDate: dayFromToday(5) });
+
+      const [visitRes, transferRes] = await Promise.all([
+        review("approve", visit._id),
+        api().put(`/api/transfer/unapproved-transfers/approve/${transfer._id}`).set(warden.auth),
+      ]);
+
+      expect(transferRes.status).toBe(200);
+      expect([200, 409]).toContain(visitRes.status);
+      expect(["Denied", "Cancelled"]).toContain((await VisitationRequest.findById(visit._id)).status);
+      await Transfer.deleteMany({});
+    }
+  });
+
   test("a pending visit cannot be approved once a transfer before it is approved", async () => {
     const visit = (await book({ visitDate: dayFromToday(6) })).body.request._id;
     // Approved straight in the database, so the visit stays pending
@@ -225,4 +258,13 @@ describe("after an approved transfer", () => {
     await Transfer.create({ prisoner: prisoner._id, fromFacility: "A", toFacility: "B", transferDate: dayFromToday(1), status: "Rejected" });
     expect((await book({ visitDate: dayFromToday(3) })).status).toBe(201);
   });
+});
+
+test("staff cannot set a status other than Approved or Denied by ID", async () => {
+  const id = (await book()).body.request._id;
+  for (const status of ["Cancelled", "Pending"]) {
+    const res = await api().put(`/api/visitation-request/requests/${id}`).set(jailer.auth).send({ status });
+    expect(res.status).toBe(400);
+  }
+  expect((await VisitationRequest.findById(id)).status).toBe("Pending");
 });

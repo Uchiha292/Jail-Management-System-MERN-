@@ -26,9 +26,9 @@ const VisitorHomePage = () => {
   const { loading, data, failed } = useDashboardData(loaders);
 
   const visits = data.visits ?? [];
-  // Visits still to come that may go ahead (not denied), soonest first.
+  // Visits still to come that may go ahead (pending or approved), soonest first.
   const upcoming = visits
-    .filter((v) => daysFromToday(v.visitDate) >= 0 && v.status !== 'Denied')
+    .filter((v) => daysFromToday(v.visitDate) >= 0 && (v.status === 'Pending' || v.status === 'Approved'))
     .sort((a, b) => new Date(a.visitDate) - new Date(b.visitDate));
   const next = upcoming[0];
   const awaiting = upcoming.filter((v) => v.status === 'Pending').length;

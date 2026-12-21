@@ -2,6 +2,7 @@ const Transfer = require("../models/Transfer");
 const mongoose = require("mongoose");
 const Prisoner = require("../models/Prisoner");
 const VisitationRequest = require("../models/VisitationRequest");
+const { inTransaction } = require("../services/transaction");
 
 const { TransferTransitionError } = Transfer;
 
@@ -109,19 +110,28 @@ const decideTransfer = (status, successMessage, errorMessage) => async (req, res
   }
 
   try {
-    const transfer = await Transfer.decide(transferId, status);
-
-    // The prisoner is gone from the transfer day on: pending visits from that
-    // day are denied (approving them is refused too, see the visit controller).
+    // The prisoner is gone from the transfer day on: visits from that day are
+    // denied if still pending and cancelled if already approved (approving
+    // them later is refused too, see the visit controller). One transaction,
+    // so the visits never disagree with the transfer: a visit approved at the
+    // same moment either is seen here and cancelled, or conflicts and the
+    // transaction is retried.
+    let transfer;
     let visitsDenied = 0;
-    if (status === "Approved") {
-      const { modifiedCount } = await VisitationRequest.updateMany(
-        { prisonerId: transfer.prisoner, status: "Pending", visitDate: { $gte: VisitationRequest.startOfDay(transfer.transferDate) } },
-        { status: "Denied" }
-      );
-      visitsDenied = modifiedCount;
-    }
-    res.status(200).json({ message: successMessage, transfer, visitsDenied });
+    let visitsCancelled = 0;
+    await inTransaction(async () => {
+      transfer = await Transfer.decide(transferId, status);
+      visitsDenied = 0;
+      visitsCancelled = 0;
+      if (status !== "Approved") return;
+
+      const fromTransferDay = { prisonerId: transfer.prisoner, visitDate: { $gte: VisitationRequest.startOfDay(transfer.transferDate) } };
+      const denied = await VisitationRequest.updateMany({ ...fromTransferDay, status: "Pending" }, { status: "Denied" });
+      const cancelled = await VisitationRequest.updateMany({ ...fromTransferDay, status: "Approved" }, { status: "Cancelled" });
+      visitsDenied = denied.modifiedCount;
+      visitsCancelled = cancelled.modifiedCount;
+    });
+    res.status(200).json({ message: successMessage, transfer, visitsDenied, visitsCancelled });
   } catch (error) {
     if (error instanceof TransferTransitionError) {
       return res.status(error.status).json({ message: error.message, transfer: error.transfer });
