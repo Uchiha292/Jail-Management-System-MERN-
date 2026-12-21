@@ -7,16 +7,16 @@ const { api, PASSWORD, createWarden, createJailer, createVisitor } = require("./
 const login = (email, password = PASSWORD) => api().post("/api/auth/login").send({ email, password });
 
 describe("first-warden setup", () => {
-  const newWarden = { name: "First Warden", email: "first@test.com", password: "a long password" };
+  const newWarden = { name: "First Warden", email: "first@test.com", password: "a long password", setupToken: process.env.SETUP_TOKEN };
 
   test("is open while no warden exists, then closes", async () => {
-    expect((await api().get("/api/warden/setup-status")).body).toEqual({ needsFirstWarden: true });
+    expect((await api().get("/api/warden/setup-status")).body).toEqual({ needsFirstWarden: true, setupEnabled: true });
 
     const created = await api().post("/api/warden/add").send(newWarden);
     expect(created.status).toBe(201);
     expect(created.body.warden).toEqual({ id: expect.any(String), name: "First Warden", email: "first@test.com" });
 
-    expect((await api().get("/api/warden/setup-status")).body).toEqual({ needsFirstWarden: false });
+    expect((await api().get("/api/warden/setup-status")).body).toEqual({ needsFirstWarden: false, setupEnabled: true });
     expect((await login("first@test.com", "a long password")).body.role).toBe("warden");
 
     const second = await api().post("/api/warden/add").send({ ...newWarden, name: "Intruder", email: "intruder@test.com" });
@@ -32,6 +32,44 @@ describe("first-warden setup", () => {
 
     expect(results.map((r) => r.status).sort()).toEqual([201, 403]);
     expect(await Warden.countDocuments()).toBe(1);
+  });
+
+  test("needs the server's setup token", async () => {
+    const { setupToken, ...withoutToken } = newWarden;
+    for (const body of [withoutToken, { ...newWarden, setupToken: "wrong token, long enough" }, { ...newWarden, setupToken: { $ne: "" } }]) {
+      const res = await api().post("/api/warden/add").send(body);
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({ message: "The setup token is wrong.", code: "SETUP_TOKEN" });
+    }
+    expect(await Warden.countDocuments()).toBe(0);
+    expect(setupToken).toBeTruthy();
+  });
+
+  test.each([["unset", undefined], ["too short", "short-token"]])("is turned off while SETUP_TOKEN is %s", async (_, value) => {
+    const saved = process.env.SETUP_TOKEN;
+    if (value === undefined) delete process.env.SETUP_TOKEN;
+    else process.env.SETUP_TOKEN = value;
+    try {
+      expect((await api().get("/api/warden/setup-status")).body).toEqual({ needsFirstWarden: true, setupEnabled: false });
+      const res = await api().post("/api/warden/add").send({ ...newWarden, setupToken: value });
+      expect(res.status).toBe(403);
+      expect(res.body.message).toMatch(/First-time setup is turned off/);
+      expect(await Warden.countDocuments()).toBe(0);
+    } finally {
+      process.env.SETUP_TOKEN = saved;
+    }
+  });
+
+  test("blocks an address after 10 refused attempts", async () => {
+    const from = "203.0.113.77";
+    for (let i = 0; i < 10; i++) {
+      const res = await api().post("/api/warden/add").set("X-Forwarded-For", from).send({ ...newWarden, setupToken: `guess ${i} is long enough` });
+      expect(res.status).toBe(403);
+    }
+    const blocked = await api().post("/api/warden/add").set("X-Forwarded-For", from).send(newWarden);
+    expect(blocked.status).toBe(429);
+    // Another address with the right token still gets in
+    expect((await api().post("/api/warden/add").send(newWarden)).status).toBe(201);
   });
 
   test("refuses a weak password and missing fields", async () => {

@@ -20,8 +20,9 @@ const waitText = (req) => {
   return `Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
 };
 
-const limit = ({ windowMs, limit: max, key, message, skipSuccessfulRequests = false, skipFailedRequests = false }) =>
+const limit = ({ windowMs, limit: max, key, message, skipSuccessfulRequests = false, skipFailedRequests = false, skip }) =>
   rateLimit({
+    ...(skip && { skip }),
     windowMs,
     limit: max,
     keyGenerator: key,
@@ -112,4 +113,19 @@ const visitRequestLimits = [
   }),
 ];
 
-module.exports = { visitRequestLimits, loginLimits, googleLoginLimits, forgotPasswordLimits, resetPasswordLimits, signUpLimits };
+// First-warden setup: 10 refused setup attempts (a wrong setup token, say)
+// from one address per hour. The token can't be guessed either, but there is
+// no reason to let anyone try. A signed-in warden adding a colleague is not
+// setup and is not counted; place after optionalAuthenticate.
+const setupLimits = [
+  limit({
+    windowMs: HOUR,
+    limit: 10,
+    key: (req) => `setup|${ip(req)}`,
+    message: "Too many setup attempts.",
+    skipSuccessfulRequests: true,
+    skip: (req) => Boolean(req.user),
+  }),
+];
+
+module.exports = { setupLimits, visitRequestLimits, loginLimits, googleLoginLimits, forgotPasswordLimits, resetPasswordLimits, signUpLimits };

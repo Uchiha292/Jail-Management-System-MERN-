@@ -12,7 +12,8 @@ const RegisterWarden = () => {
     name: '', // unique among wardens
     email: '',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
+    setupToken: '', // first-time setup only: SETUP_TOKEN from the server's .env
   });
 
   const [errorMessage, setErrorMessage] = useState('');
@@ -24,11 +25,16 @@ const RegisterWarden = () => {
   // this page for first-time setup, while no warden exists yet.
   const isWarden = getAuth().role === 'warden';
   const [canRegister, setCanRegister] = useState(isWarden ? true : null); // null = checking
+  // False when the server has no SETUP_TOKEN, so setup cannot work yet.
+  const [setupEnabled, setSetupEnabled] = useState(true);
 
   useEffect(() => {
     if (isWarden) return;
     getSetupStatus()
-      .then((data) => setCanRegister(data.needsFirstWarden))
+      .then((data) => {
+        setCanRegister(data.needsFirstWarden);
+        setSetupEnabled(data.setupEnabled !== false);
+      })
       .catch(() => setCanRegister(false));
   }, [isWarden]);
 
@@ -53,6 +59,7 @@ const RegisterWarden = () => {
     try {
       // Send everything except confirmPassword
       const wardenData = { name: formData.name, email: formData.email, password: formData.password };
+      if (!isWarden) wardenData.setupToken = formData.setupToken.trim();
 
       // Allowed without a login only for the very first warden; after that the
       // logged-in warden's token (added automatically) is required.
@@ -65,7 +72,8 @@ const RegisterWarden = () => {
         name: '',
         email: '',
         password: '',
-        confirmPassword: ''
+        confirmPassword: '',
+        setupToken: '',
       });
 
       // First-time setup: the new warden now logs in. A warden adding a
@@ -84,6 +92,11 @@ const RegisterWarden = () => {
 
   const form = (
     <form onSubmit={handleSubmit}>
+      {!isWarden && (
+        <Field id="warden-setup-token" label="Setup token" hint="The SETUP_TOKEN value from the server's .env file.">
+          <input id="warden-setup-token" type="password" name="setupToken" autoComplete="off" className="ui-input" value={formData.setupToken} onChange={handleChange} required />
+        </Field>
+      )}
       <Field id="warden-name" label="Full name" hint="Must be different from every other warden's name.">
         <input id="warden-name" name="name" className="ui-input" value={formData.name} onChange={handleChange} required />
       </Field>
@@ -129,6 +142,16 @@ const RegisterWarden = () => {
       >
         <Link to="/login" className="ui-button ui-button--primary" style={{ width: '100%' }}>Go to log in</Link>
       </AuthLayout>
+    );
+  }
+
+  if (!setupEnabled) {
+    return (
+      <AuthLayout
+        title="Warden setup is turned off"
+        subtitle="Whoever runs the server sets SETUP_TOKEN (at least 16 characters) in its .env file and restarts it. Then come back here with that token."
+        back={{ to: '/register', label: 'Back' }}
+      />
     );
   }
 

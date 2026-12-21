@@ -12,6 +12,7 @@ delete process.env.SMTP_HOST;
 delete process.env.GOOGLE_CLIENT_ID;
 delete process.env.CORS_ORIGIN; // the default, http://localhost:5173
 process.env.TRUST_PROXY = "1"; // see newClientAddress in helpers.js
+process.env.SETUP_TOKEN = "e2e-setup-token-0123456789"; // first-warden setup
 
 // Register every model, but not the app: a test file may still mock a
 // module the app uses (the mailer) after this runs.

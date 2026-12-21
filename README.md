@@ -140,9 +140,10 @@ GOOGLE_CLIENT_ID=                   # optional: Google sign-in
 FRONTEND_URL=http://localhost:5173  # optional: where password reset links point
 SMTP_HOST=   SMTP_PORT=587   SMTP_USER=   SMTP_PASS=   MAIL_FROM=   # optional: email for password resets
 TRUST_PROXY=                        # set to 1 when deployed behind a proxy (Render, Heroku, nginx)
+SETUP_TOKEN=                        # needed once, to create the first warden (16+ characters)
 ```
 
-Generate `JWT_SECRET` with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI` or `JWT_SECRET` is missing.
+Generate `JWT_SECRET` and `SETUP_TOKEN` with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The server refuses to start if `MONGO_URI` or `JWT_SECRET` is missing.
 
 ### Frontend (`frontend/.env`, optional)
 
@@ -154,7 +155,7 @@ Google sign-in lets a visitor who already has an account sign in with a Google a
 
 ## Accounts and Sign-in
 
-- **First warden:** On a new, empty database, open `/register/warden` to create the first warden account. Once one warden exists, only a logged-in warden can add more. (Or run `npm run seed` to get sample accounts.)
+- **First warden:** On a new, empty database, set `SETUP_TOKEN` in `backend/.env`, restart the server, and open `/register/warden` to create the first warden account with that token. Without the token nobody can, so whoever finds a fresh deployment first cannot make themselves its warden. Once one warden exists, only a logged-in warden can add more, and you can remove `SETUP_TOKEN`. (Or run `npm run seed` to get sample accounts.)
 - **Jailers** are added by a warden from *Manage Jailers*. **Visitors** register themselves at `/register`.
 - **One email, several roles:** The same email may have a warden, a jailer and a visitor account. Only the same role refuses a repeated email. Two wardens may share a name.
 - **Login:** Everyone logs in at `/login` with email and password; the server works out whether the account is a warden, jailer or visitor (an email with several kinds of account is asked which to use). A login lasts one hour; when it runs out, the app asks for the password again over the page you are on, so nothing typed is lost.
@@ -162,7 +163,7 @@ Google sign-in lets a visitor who already has an account sign in with a Google a
 - **Deactivating a jailer** ends their sessions at once. If they are reactivated, they log in again.
 - **Visitor details:** The CNIC must be 13 digits (stored as `35202-1234567-1`) and the contact a Pakistani mobile number (stored as `03001234567`); see `backend/services/validation.js`. Staff can see visitors' details.
 - **Password rules:** New passwords (sign-up, adding a jailer or warden, reset) need at least 8 characters, and common passwords or the email address itself are refused; see `backend/services/passwordRules.js`. Older, shorter passwords still log in until they are changed.
-- **Rate limits:** Login, password reset and sign-up are rate limited per address: for example 10 wrong passwords for one email in 15 minutes, or 3 reset emails to one address per hour, after which the API answers 429 with how long to wait. The counts live in the server's memory, so a restart clears them. When the API runs behind a proxy, set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's address and one person's typos lock out everyone.
+- **Rate limits:** Login, password reset, sign-up and first-warden setup are rate limited per address, and visit requests per visitor account (20 an hour): for example 10 wrong passwords for one email in 15 minutes, or 3 reset emails to one address per hour, after which the API answers 429 with how long to wait. The counts live in the server's memory, so a restart clears them. When the API runs behind a proxy, set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's address and one person's typos lock out everyone.
 
 ## Rules the App Enforces
 

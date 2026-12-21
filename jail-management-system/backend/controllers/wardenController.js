@@ -4,6 +4,33 @@ const bcrypt = require('bcryptjs'); // Import bcryptjs
 const { ROLES } = require('../middleware/authMiddleware');
 const { passwordProblem } = require('../services/passwordRules');
 const { readEmail } = require('../services/validation');
+const crypto = require('crypto');
+
+// First-time setup (creating the first warden without a login) needs the
+// SETUP_TOKEN from the server's .env, so that whoever finds a fresh
+// deployment first cannot make themselves its warden. Without a token of at
+// least this length, setup is turned off.
+const MIN_SETUP_TOKEN_LENGTH = 16;
+const setupToken = () => {
+  const token = process.env.SETUP_TOKEN?.trim() ?? '';
+  return token.length >= MIN_SETUP_TOKEN_LENGTH ? token : null;
+};
+
+// Compares in constant time; the hashes give both sides the same length.
+const sameToken = (given, expected) => {
+  const hash = (value) => crypto.createHash('sha256').update(value).digest();
+  return typeof given === 'string' && crypto.timingSafeEqual(hash(given), hash(expected));
+};
+
+// Why this setup request may not create a warden, or null.
+const setupProblem = (given) => {
+  const expected = setupToken();
+  if (!expected) {
+    return `First-time setup is turned off. Set SETUP_TOKEN (at least ${MIN_SETUP_TOKEN_LENGTH} characters) in the server's .env and restart it.`;
+  }
+  if (!sameToken(given, expected)) return 'The setup token is wrong.';
+  return null;
+};
 
 // Add Warden (Hash Password)
 const addWarden = async (req, res) => {
@@ -27,6 +54,8 @@ const addWarden = async (req, res) => {
     if (isSetup && (await Warden.countDocuments()) > 0) {
       return res.status(403).json({ message: "Only a warden can add another warden" });
     }
+    const notAllowed = isSetup && setupProblem(req.body.setupToken);
+    if (notAllowed) return res.status(403).json({ message: notAllowed, code: 'SETUP_TOKEN' });
 
     // Only other wardens count: the same email may also have a jailer or
     // visitor account (login then asks which one to use).
@@ -69,11 +98,12 @@ const addWarden = async (req, res) => {
   }
 };
 
-// Lets the frontend show the first-warden setup form only when it's needed.
+// Lets the frontend show the first-warden setup form only when it's needed,
+// and say when the server has no SETUP_TOKEN.
 const getSetupStatus = async (req, res) => {
   try {
     const wardenCount = await Warden.countDocuments();
-    res.status(200).json({ needsFirstWarden: wardenCount === 0 });
+    res.status(200).json({ needsFirstWarden: wardenCount === 0, setupEnabled: setupToken() !== null });
   } catch (error) {
     res.status(500).json({ message: "Server error" });
   }
