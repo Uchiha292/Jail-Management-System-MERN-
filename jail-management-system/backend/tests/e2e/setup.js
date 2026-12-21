@@ -21,7 +21,13 @@ for (const file of fs.readdirSync(modelsDir).filter((f) => f.endsWith(".js"))) {
 }
 
 beforeAll(async () => {
-  await mongoose.connect(process.env.MONGO_TEST_URI, { dbName: `jms-e2e-${crypto.randomUUID()}` });
+  await mongoose.connect(process.env.MONGO_TEST_URI, {
+    dbName: `jms-e2e-${crypto.randomUUID()}`,
+    // The MongoDB driver loads Node's os module with a dynamic import(), which
+    // Jest's sandbox refuses; the driver then sends no client details and the
+    // server turns the connection away. Hand it the module instead.
+    runtimeAdapters: { os: require("os") },
+  });
   // Build the unique indexes (one cell per number, one pending transfer per
   // prisoner...) before any test relies on them.
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
