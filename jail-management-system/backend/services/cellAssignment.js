@@ -1,4 +1,5 @@
 const Cell = require("../models/Cell");
+const { inTransaction } = require("./transaction");
 
 // Which cell a prisoner is in is recorded once: in Cell.prisoners.
 // Prisoner.cellNumber is a copy of that cell's cellNo, kept so screens can show
@@ -15,11 +16,20 @@ class CellAssignmentError extends Error {
 // Puts `prisoner` (a saved Prisoner document) in the cell numbered `cellNo`,
 // taking them out of any other cell. An empty cellNo takes them out of every
 // cell. Throws CellAssignmentError (404 no such cell, 400 cell full).
-const assignCell = async (prisoner, cellNo) => {
+//
+// Must run inside a transaction (assignCell below starts one): it is several
+// writes, and two moves of one prisoner at once would otherwise interleave
+// and leave them in no cell, or in a cell their cellNumber does not name.
+const moveToCell = async (prisoner, cellNo) => {
+  // Only text, or nothing: an object such as { $ne: "x" } would reach the
+  // query below as an operator and pick some other cell.
+  if (cellNo != null && typeof cellNo !== "string") {
+    throw new CellAssignmentError(400, "The cell number must be text.");
+  }
   const id = prisoner._id;
   let storedCellNo; // as the cell spells it ("a-1" was asked, "A-1" is stored)
 
-  if (typeof cellNo === "string" ? cellNo.trim() : cellNo) {
+  if (cellNo?.trim()) {
     const cell = await Cell.findOne({ cellNo });
     if (!cell) {
       throw new CellAssignmentError(404, `Cell ${cellNo} does not exist`);
@@ -44,8 +54,15 @@ const assignCell = async (prisoner, cellNo) => {
   }
 
   prisoner.cellNumber = storedCellNo;
+  // Always written, even when it looks unchanged: the copy in memory may be
+  // older than the database. Writing the prisoner also makes two moves of
+  // the same prisoner conflict, so MongoDB runs them one after the other.
+  prisoner.markModified?.("cellNumber");
   await prisoner.save();
   return prisoner;
 };
 
-module.exports = { assignCell, CellAssignmentError };
+// moveToCell in a transaction of its own: all of the move happens, or none.
+const assignCell = (prisoner, cellNo) => inTransaction(() => moveToCell(prisoner, cellNo));
+
+module.exports = { assignCell, moveToCell, CellAssignmentError };

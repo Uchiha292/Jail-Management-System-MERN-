@@ -3,7 +3,8 @@ const Prisoner = require("../models/Prisoner");
 const Cell = require("../models/Cell");
 const VisitationRequest = require("../models/VisitationRequest");
 const Transfer = require("../models/Transfer");
-const { assignCell, CellAssignmentError } = require("../services/cellAssignment");
+const { assignCell, moveToCell, CellAssignmentError } = require("../services/cellAssignment");
+const { inTransaction } = require("../services/transaction");
 const { parseSentence } = require("../services/sentence");
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
@@ -54,20 +55,12 @@ const addPrisoner = async (req, res) => {
   const admitted = readAdmittedOn(req.body.admittedOn);
   const badInput = sentence.problem || admitted?.problem;
   if (badInput) return res.status(400).json({ message: badInput });
+  // Checked before the lookup below, where an object would act as a query operator
+  if (cellNumber != null && typeof cellNumber !== "string") {
+    return res.status(400).json({ message: "The cell number must be text." });
+  }
 
   try {
-    // Check the cell before saving, so a bad cell number doesn't leave a
-    // prisoner behind. assignCell re-checks when it actually adds them.
-    if (cellNumber) {
-      const cell = await Cell.findOne({ cellNo: cellNumber });
-      if (!cell) {
-        return res.status(404).json({ message: `Cell ${cellNumber} does not exist` });
-      }
-      if (cell.prisoners.length >= cell.capacity) {
-        return res.status(400).json({ message: `Cell ${cellNumber} is full` });
-      }
-    }
-
     const newPrisoner = new Prisoner({
       name,
       age,
@@ -75,14 +68,11 @@ const addPrisoner = async (req, res) => {
       ...sentence.fields,
       ...(admitted ? { admittedOn: admitted.value } : {}),
     });
-    await newPrisoner.save();
-
-    try {
-      await assignCell(newPrisoner, cellNumber);
-    } catch (error) {
-      await Prisoner.findByIdAndDelete(newPrisoner._id); // the cell filled up meanwhile
-      throw error;
-    }
+    // Saved and placed together: an unknown or full cell leaves no prisoner behind.
+    await inTransaction(async () => {
+      await newPrisoner.save();
+      await moveToCell(newPrisoner, cellNumber);
+    });
 
     res.status(201).json({
       message: "Prisoner added successfully!",
@@ -300,6 +290,9 @@ const updatePrisoner = async (req, res) => {
     if (error.name === "ValidationError" || error.name === "CastError") {
       return res.status(400).json({ message: error.message });
     }
+    if (error.name === "DocumentNotFoundError") {
+      return res.status(404).json({ message: "Prisoner not found." }); // deleted meanwhile
+    }
     res.status(500).json({
       message: "An error occurred while updating the prisoner.",
       error: error.message,
@@ -315,24 +308,27 @@ const deletePrisoner = async (req, res) => {
   }
 
   try {
-    const deletedPrisoner = await Prisoner.findByIdAndDelete(id);
+    // Deleted and cleaned up in one transaction: if any step fails, the
+    // prisoner is still there, rather than gone but still taking a place in
+    // a cell that nothing can then free. A move of the same prisoner at the
+    // same moment conflicts with this and is retried, finding them gone.
+    const deletedPrisoner = await inTransaction(async () => {
+      const prisoner = await Prisoner.findByIdAndDelete(id);
+      if (!prisoner) return null;
+
+      // Free their place in any cell, otherwise the cell keeps counting them
+      // against its capacity. Transfers, incidents and visits are kept as
+      // history, but nothing about them can still be waiting: their pending
+      // visit requests are denied and their pending transfer is rejected.
+      await Cell.updateMany({ prisoners: prisoner._id }, { $pull: { prisoners: prisoner._id } });
+      await VisitationRequest.updateMany({ prisonerId: prisoner._id, status: "Pending" }, { status: "Denied" });
+      await Transfer.updateMany({ prisoner: prisoner._id, status: "Pending" }, { status: "Rejected", decisionDate: new Date() });
+      return prisoner;
+    });
 
     if (!deletedPrisoner) {
       return res.status(404).json({ message: "Prisoner not found." });
     }
-
-    // Free their place in any cell, otherwise the cell keeps counting them
-    // against its capacity. Transfers, incidents and visits are kept as
-    // history, but nothing about them can still be waiting: their pending
-    // visit requests are denied and their pending transfer is rejected.
-    await Promise.all([
-      Cell.updateMany({ prisoners: deletedPrisoner._id }, { $pull: { prisoners: deletedPrisoner._id } }),
-      VisitationRequest.updateMany({ prisonerId: deletedPrisoner._id, status: "Pending" }, { status: "Denied" }),
-      Transfer.updateMany(
-        { prisoner: deletedPrisoner._id, status: "Pending" },
-        { status: "Rejected", decisionDate: new Date() }
-      ),
-    ]);
 
     res.status(200).json({
       message: "Prisoner deleted successfully!",

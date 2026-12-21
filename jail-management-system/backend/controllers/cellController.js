@@ -71,6 +71,9 @@ const AddPrisonerToCell= async (req, res) => {
     if (error instanceof CellAssignmentError) {
       return res.status(error.status).json({ message: error.message });
     }
+    if (error.name === "DocumentNotFoundError") {
+      return res.status(404).json({ message: "Prisoner not found" }); // deleted meanwhile
+    }
     res.status(500).json({ message: "Error updating cell", error });
   }
 };
@@ -141,6 +144,13 @@ const RemovePrisonerFromCell= async (req, res) => {
 
       const GivenPrisoner = await Prisoner.findById(PrisonerID);
       if (!GivenPrisoner) {
+          // A prisoner deleted before deletions were all-or-nothing can still
+          // be listed in the cell, taking a place: let staff clear it.
+          if (GivenCell.prisoners.some((id) => id.equals(PrisonerID))) {
+            await Cell.updateOne({ _id: GivenCell._id }, { $pull: { prisoners: PrisonerID } });
+            const cleared = await Cell.findById(cellID).populate("prisoners");
+            return res.status(200).json({ message: "Removed a deleted prisoner from the cell", GivenCell: cleared });
+          }
           return res.status(404).json({ message: "Prisoner not found in database" });
         }
 

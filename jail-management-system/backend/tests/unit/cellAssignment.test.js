@@ -5,6 +5,9 @@ jest.mock("../../models/Cell", () => ({
   updateMany: jest.fn(),
 }));
 
+// No database here, so no transaction: run the work directly.
+jest.mock("../../services/transaction", () => ({ inTransaction: (fn) => fn() }));
+
 const mongoose = require("mongoose");
 const Cell = require("../../models/Cell");
 const { assignCell, CellAssignmentError } = require("../../services/cellAssignment");
@@ -101,4 +104,16 @@ test.each([null, undefined, ""])("an empty cell number (%p) takes the prisoner o
   expect(Cell.updateMany).toHaveBeenCalledWith({ prisoners: prisoner._id }, { $pull: { prisoners: prisoner._id } });
   expect(prisoner.cellNumber).toBeUndefined();
   expect(prisoner.save).toHaveBeenCalled();
+});
+
+test.each([[{ $ne: "x" }], [["A1"]], [7]])("a cell number of %p is refused before any query", async (cellNo) => {
+  const prisoner = fakePrisoner("B2");
+
+  const error = await assignCell(prisoner, cellNo).catch((e) => e);
+
+  expect(error).toBeInstanceOf(CellAssignmentError);
+  expect(error.status).toBe(400);
+  expect(Cell.findOne).not.toHaveBeenCalled();
+  expect(Cell.updateMany).not.toHaveBeenCalled();
+  expect(prisoner.save).not.toHaveBeenCalled();
 });

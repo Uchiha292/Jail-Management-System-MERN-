@@ -194,6 +194,62 @@ describe("cells", () => {
     expect(await occupants("A1")).toHaveLength(1);
   });
 
+  // Before moves were transactions, 28 runs in 30 left the prisoner in no
+  // cell, or in a cell their cellNumber did not name.
+  test("two moves of one prisoner at once leave them in exactly the cell their record names", async () => {
+    await addCell("B1", 50);
+    await addCell("C1", 50);
+    for (let i = 0; i < 10; i++) {
+      const id = (await addPrisoner({ name: `Racer ${i}` })).body.prisoner._id;
+      const results = await Promise.all(
+        ["B1", "C1"].map((cellNumber) => api().put(`/api/prisoners/${id}`).set(auth).send({ cellNumber }))
+      );
+      expect(results.map((r) => r.status)).toEqual([200, 200]);
+
+      const holding = await Cell.find({ prisoners: id });
+      expect(holding.map((c) => c.cellNo)).toEqual([await cellOf(id)]);
+    }
+  });
+
+  test("a delete and a move of one prisoner at once leave no trace of them in any cell", async () => {
+    await addCell("B1", 50);
+    for (let i = 0; i < 10; i++) {
+      const id = (await addPrisoner({ name: `Leaver ${i}` })).body.prisoner._id;
+      const [moved, deleted] = await Promise.all([
+        api().put(`/api/prisoners/${id}`).set(auth).send({ cellNumber: "B1" }),
+        api().delete(`/api/prisoners/${id}`).set(auth),
+      ]);
+      expect(deleted.status).toBe(200);
+      expect([200, 404]).toContain(moved.status);
+      expect(await Cell.countDocuments({ prisoners: id })).toBe(0);
+    }
+  });
+
+  test("a deleted prisoner still listed in a cell (from before deletes were all or nothing) can be removed", async () => {
+    const cell = (await addCell("A1", 1)).body;
+    const ghost = "64b7f0c2a1b2c3d4e5f60718";
+    await Cell.updateOne({ cellNo: "A1" }, { $push: { prisoners: ghost } });
+
+    const res = await api().put("/api/cells/remove-prisoner").set(auth).send({ cellID: cell._id, PrisonerID: ghost });
+    expect(res.status).toBe(200);
+    expect(await occupants("A1")).toEqual([]);
+    expect((await addPrisoner({ cellNumber: "A1" })).status).toBe(201);
+  });
+
+  // An object would reach Cell.findOne as a query operator and pick any cell
+  test.each([[{ $ne: "NOPE" }], [{ $regex: "." }], [["A1"]], [7]])("a cell number of %p is refused", async (cellNumber) => {
+    await addCell("A1", 5);
+    const added = await addPrisoner({ cellNumber });
+    expect(added.status).toBe(400);
+    expect(await Prisoner.countDocuments()).toBe(0);
+
+    const id = (await addPrisoner()).body.prisoner._id;
+    const moved = await api().put(`/api/prisoners/${id}`).set(auth).send({ cellNumber });
+    expect(moved.status).toBe(400);
+    expect(await occupants("A1")).toEqual([]);
+    expect(await cellOf(id)).toBeUndefined();
+  });
+
   test("removing a prisoner from a cell clears their cell number", async () => {
     const cell = (await addCell("A1", 2)).body;
     const id = (await addPrisoner({ cellNumber: "A1" })).body.prisoner._id;
