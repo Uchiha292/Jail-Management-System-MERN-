@@ -1,4 +1,4 @@
-// Sends the app's emails (password reset links).
+// Sends the app's emails (password reset and email confirmation links).
 //
 // With SMTP_HOST set in .env, mail goes out through that SMTP server. Without
 // it (local development), the message is printed to the server console

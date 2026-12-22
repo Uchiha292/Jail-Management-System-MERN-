@@ -128,4 +128,31 @@ const setupLimits = [
   }),
 ];
 
-module.exports = { setupLimits, visitRequestLimits, loginLimits, googleLoginLimits, forgotPasswordLimits, resetPasswordLimits, signUpLimits };
+// Email confirmation: 10 links tried from one address in 15 minutes, and new
+// links asked for as often as reset emails (5 from one address in 15
+// minutes, 3 to one email per hour).
+const verifyEmailLimits = [
+  limit({
+    windowMs: 15 * MINUTE,
+    limit: 10,
+    key: (req) => `verify|${ip(req)}`,
+    message: "Too many attempts.",
+  }),
+];
+
+const resendVerificationLimits = [
+  limit({
+    windowMs: 15 * MINUTE,
+    limit: 5,
+    key: (req) => `resend|${ip(req)}`,
+    message: "Too many requests for a new link.",
+  }),
+  limit({
+    windowMs: HOUR,
+    limit: 3,
+    key: (req) => `resend-email|${normalizeEmail(req.body?.email)}`,
+    message: "We've already sent several links to this address. Check your inbox and spam folder.",
+  }),
+];
+
+module.exports = { verifyEmailLimits, resendVerificationLimits, setupLimits, visitRequestLimits, loginLimits, googleLoginLimits, forgotPasswordLimits, resetPasswordLimits, signUpLimits };

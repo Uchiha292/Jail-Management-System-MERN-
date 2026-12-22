@@ -6,6 +6,7 @@ import RegisterWarden from './pages/auth/RegisterWarden';
 import Login from './pages/auth/Login';
 import ForgotPassword from './pages/auth/ForgotPassword';
 import ResetPassword from './pages/auth/ResetPassword';
+import VerifyEmail from './pages/auth/VerifyEmail';
 import LandingPage from './pages/public/LandingPage';
 import VisitorHomePage from './pages/visitor/VisitorHomePage';
 import VisitationRequest from './pages/visitor/VisitationRequest';
@@ -62,6 +63,7 @@ function App() {
                     <Route path="/login" element={<Login />} />
                     <Route path="/forgot-password" element={<ForgotPassword />} />
                     <Route path="/reset-password" element={<ResetPassword />} />
+                    <Route path="/verify-email" element={<VerifyEmail />} />
 
                     {/* Specific Registration Routes */}
                     <Route path="/register/visitor" element={<RegisterVisitor />} />

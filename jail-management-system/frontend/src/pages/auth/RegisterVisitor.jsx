@@ -4,6 +4,7 @@ import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { setAuth } from '../../lib/auth';
 import Alert from '../../components/Alert';
+import ResendVerification from '../../components/ResendVerification';
 import AuthLayout from '../../components/AuthLayout';
 import { Field } from '../../components/ui';
 import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '../../lib/passwords';
@@ -14,8 +15,13 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 const RegisterVisitor = () => {
   // Sent here by "Continue with Google" on the login page for an email with no
-  // account yet: start with Google's name and email filled in.
+  // account yet: start with Google's name and email filled in. Google's
+  // credential is sent with the form: for the same email, the server then
+  // counts the email as confirmed and logs the visitor in at once.
   const google = useLocation().state?.google;
+  const [googleCredential, setGoogleCredential] = useState(google?.credential ?? '');
+  // Set once the account is made and waits for the emailed link: { email, message }
+  const [sent, setSent] = useState(null);
   const [formData, setFormData] = useState({
     name: google?.name ?? '',
     email: google?.email ?? '',
@@ -51,21 +57,15 @@ const RegisterVisitor = () => {
 
     setSubmitting(true);
     try {
-      const data = await registerVisitor(formData);
-      setSuccessMessage(data.message);
+      const data = await registerVisitor({ ...formData, ...(googleCredential ? { googleCredential } : {}) });
       setErrorMessage('');
-      setAuth({ token: data.token, role: 'visitor', user: data.visitor });
-
-      setFormData({
-        name: '',
-        email: '',
-        contact: '',
-        password: '',
-        confirmPassword: '',
-        cnic: ''
-      });
-
-      navigate('/home');
+      if (data.token) {
+        // Email confirmed by Google: logged in already
+        setAuth({ token: data.token, role: 'visitor', user: data.user ?? data.visitor });
+        navigate('/home');
+        return;
+      }
+      setSent({ email: data.email, message: data.message });
     } catch (error) {
       setErrorMessage(error.response?.data?.message || "Couldn't create your account. Please try again.");
       setSuccessMessage('');
@@ -84,6 +84,7 @@ const RegisterVisitor = () => {
     } catch (error) {
       const data = error.response?.data;
       if (error.response?.status === 404 && data?.email) {
+        setGoogleCredential(credential);
         setFormData((current) => ({ ...current, name: current.name || data.name || '', email: data.email }));
         setErrorMessage('');
         setSuccessMessage('Google account recognised. Fill in the rest of the form to finish registering.');
@@ -107,6 +108,15 @@ const RegisterVisitor = () => {
       />
     </Field>
   );
+
+  if (sent) {
+    return (
+      <AuthLayout title="Check your email" subtitle={sent.message} back={{ to: '/', label: 'Home' }}>
+        <ResendVerification email={sent.email} />
+        <Link to="/login" className="ui-button ui-button--primary" style={{ width: '100%', marginTop: 12 }}>Go to log in</Link>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
