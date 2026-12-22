@@ -1,4 +1,6 @@
 const Incident = require("../models/Incident");
+const { inTransaction } = require("../services/transaction");
+const { logDeletion } = require("../services/auditLog");
 const Prisoner = require("../models/Prisoner");
 const { ROLES } = require("../middleware/authMiddleware");
 const { isValidObjectId } = require("../services/validation");
@@ -102,7 +104,10 @@ const deleteIncident = async (req, res) => {
     }
     if (!mayChange(incident, req.user)) return res.status(403).json({ message: NOT_YOURS });
 
-    await incident.deleteOne();
+    await inTransaction(async () => {
+      await incident.deleteOne();
+      await logDeletion(req, "Incident", incident, `${incident.severity} incident on ${incident.date.toISOString().slice(0, 10)}`);
+    });
     res.status(200).json({ message: "Incident deleted successfully" });
   } catch (error) {
     res.status(500).json({ message: "Error deleting incident", error });

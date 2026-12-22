@@ -5,6 +5,7 @@ const VisitationRequest = require("../models/VisitationRequest");
 const Transfer = require("../models/Transfer");
 const { assignCell, moveToCell, CellAssignmentError } = require("../services/cellAssignment");
 const { inTransaction } = require("../services/transaction");
+const { logDeletion } = require("../services/auditLog");
 const { parseSentence } = require("../services/sentence");
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
@@ -323,6 +324,7 @@ const deletePrisoner = async (req, res) => {
       await Cell.updateMany({ prisoners: prisoner._id }, { $pull: { prisoners: prisoner._id } });
       await VisitationRequest.updateMany({ prisonerId: prisoner._id, status: "Pending" }, { status: "Denied" });
       await Transfer.updateMany({ prisoner: prisoner._id, status: "Pending" }, { status: "Rejected", decisionDate: new Date() });
+      await logDeletion(req, "Prisoner", prisoner, prisoner.name);
       return prisoner;
     });
 

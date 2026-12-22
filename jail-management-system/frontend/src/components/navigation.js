@@ -58,6 +58,7 @@ export const NAVIGATION = {
         { to: '/warden/manage-jailers', label: 'Jailers' },
         { to: '/register/warden', label: 'Add warden' },
         { to: '/warden/manage-guidelines', label: 'Guidelines' },
+        { to: '/warden/audit-log', label: 'Deleted records' },
       ],
     },
   ],

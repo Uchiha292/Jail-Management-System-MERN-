@@ -1,4 +1,6 @@
 const Guideline = require("../models/Guideline");
+const { inTransaction } = require("../services/transaction");
+const { logDeletion } = require("../services/auditLog");
 
 // A missing title or description, or an ID that is not an ID, is the
 // caller's mistake (400), not a server error.
@@ -86,7 +88,11 @@ const deleteGuideline = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const deletedGuideline = await Guideline.findByIdAndDelete(id);
+    const deletedGuideline = await inTransaction(async () => {
+      const guideline = await Guideline.findByIdAndDelete(id);
+      if (guideline) await logDeletion(req, "Guideline", guideline, guideline.title);
+      return guideline;
+    });
 
     if (!deletedGuideline) {
       return res.status(404).json({ message: "Guideline not found." });

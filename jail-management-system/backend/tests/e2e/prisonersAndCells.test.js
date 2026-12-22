@@ -5,11 +5,13 @@ const Cell = require("../../models/Cell");
 const Prisoner = require("../../models/Prisoner");
 const VisitationRequest = require("../../models/VisitationRequest");
 const Transfer = require("../../models/Transfer");
-const { api, createJailer, createVisitor } = require("./helpers");
+const { api, createJailer, createVisitor, createWarden } = require("./helpers");
 
+// Jailers do the daily work; deleting a prisoner is for wardens.
 let auth;
+let wardenAuth;
 beforeEach(async () => {
-  ({ auth } = await createJailer());
+  [{ auth }, { auth: wardenAuth }] = await Promise.all([createJailer(), createWarden()]);
 });
 
 const addCell = (cellNo, capacity) => api().post("/api/cells/add").set(auth).send({ cellNo, capacity });
@@ -36,7 +38,7 @@ describe("prisoners", () => {
     expect(updated.status).toBe(200);
     expect(updated.body.prisoner).toMatchObject({ name: "John Doe", age: 31, crime: "Fraud" });
 
-    expect((await api().delete(`/api/prisoners/${id}`).set(auth)).status).toBe(200);
+    expect((await api().delete(`/api/prisoners/${id}`).set(wardenAuth)).status).toBe(200);
     expect((await api().get(`/api/prisoners/${id}`).set(auth)).status).toBe(404);
   });
 
@@ -59,8 +61,9 @@ describe("prisoners", () => {
   });
 
   test.each(["get", "put", "delete"])("%s with a malformed ID answers 400, an unknown one 404", async (method) => {
-    expect((await api()[method]("/api/prisoners/not-an-id").set(auth).send({})).status).toBe(400);
-    expect((await api()[method]("/api/prisoners/64b7f0c2a1b2c3d4e5f60718").set(auth).send({})).status).toBe(404);
+    const as = method === "delete" ? wardenAuth : auth;
+    expect((await api()[method]("/api/prisoners/not-an-id").set(as).send({})).status).toBe(400);
+    expect((await api()[method]("/api/prisoners/64b7f0c2a1b2c3d4e5f60718").set(as).send({})).status).toBe(404);
   });
 });
 
@@ -217,7 +220,7 @@ describe("cells", () => {
       const id = (await addPrisoner({ name: `Leaver ${i}` })).body.prisoner._id;
       const [moved, deleted] = await Promise.all([
         api().put(`/api/prisoners/${id}`).set(auth).send({ cellNumber: "B1" }),
-        api().delete(`/api/prisoners/${id}`).set(auth),
+        api().delete(`/api/prisoners/${id}`).set(wardenAuth),
       ]);
       expect(deleted.status).toBe(200);
       expect([200, 404]).toContain(moved.status);
@@ -278,7 +281,7 @@ describe("cells", () => {
     await addCell("A1", 1);
     const id = (await addPrisoner({ cellNumber: "A1" })).body.prisoner._id;
 
-    await api().delete(`/api/prisoners/${id}`).set(auth);
+    await api().delete(`/api/prisoners/${id}`).set(wardenAuth);
 
     expect(await occupants("A1")).toEqual([]);
     expect((await addPrisoner({ name: "Next", cellNumber: "A1" })).status).toBe(201);
@@ -410,7 +413,7 @@ describe("deleting a prisoner", () => {
     ]);
     const transfer = await Transfer.create({ prisoner: id, fromFacility: "A", toFacility: "B", transferDate: today });
 
-    expect((await api().delete(`/api/prisoners/${id}`).set(auth)).status).toBe(200);
+    expect((await api().delete(`/api/prisoners/${id}`).set(wardenAuth)).status).toBe(200);
 
     expect((await VisitationRequest.findById(pending._id)).status).toBe("Denied");
     expect((await VisitationRequest.findById(approved._id)).status).toBe("Approved");

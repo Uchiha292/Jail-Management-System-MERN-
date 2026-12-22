@@ -21,8 +21,8 @@ A web application built on the MERN stack (MongoDB, Express.js, React, Node.js) 
 
 - **Three roles, each with a live dashboard:**
   - **Visitor:** Register, request visits (finding the prisoner by exact full name or prisoner ID; visitors cannot browse the prisoner list), view visitation history, read the guidelines.
-  - **Jailer:** Manage prisoners, assign and reassign cells, approve or deny visit requests, report incidents, request transfers.
-  - **Warden:** Add and deactivate jailers, add other wardens, approve or reject transfers and look up any prisoner's transfer history, manage the visitation guidelines, view incident-frequency and prisoner-demographics reports.
+  - **Jailer:** Add and edit prisoners, assign and reassign cells, approve or deny visit requests, report incidents, request transfers.
+  - **Warden:** Add and deactivate jailers, add other wardens, approve or reject transfers and look up any prisoner's transfer history, manage the visitation guidelines, view incident-frequency and prisoner-demographics reports. Only a warden can delete a prisoner's record or a visit request.
 - **Visitation management:** Visitors request visits; jailers work through a queue of pending requests. Only a pending request can be approved or denied.
 - **Incident reporting:** Jailers and wardens record incidents; only the person who reported one can edit or delete it.
 - **Cell management:** Assign prisoners to cells and move them between cells, and change a cell's number of places, with capacity kept consistent.
@@ -160,6 +160,7 @@ Google sign-in lets a visitor who already has an account sign in with a Google a
 - **One email, several roles:** The same email may have a warden, a jailer and a visitor account. Only the same role refuses a repeated email. Two wardens may share a name.
 - **Login:** Everyone logs in at `/login` with email and password; the server works out whether the account is a warden, jailer or visitor (an email with several kinds of account is asked which to use). A login lasts one hour; when it runs out, the app asks for the password again over the page you are on, so nothing typed is lost.
 - **Password reset:** "Forgot password?" emails a link that works once, for 30 minutes. An email with several kinds of account gets one link for each, and each link changes that one account's password. A deactivated jailer gets no link. Without `SMTP_HOST`, the backend prints that email, link included, to its console instead of sending it, which is enough for local development. Changing a password ends every existing session for that account.
+- **Deleted records:** Every deletion (prisoners, visit requests, cells, incidents, guidelines) is written to an audit log with who made it, when, and a copy of the record as it was. Wardens read it under *Administration > Deleted records*. Nothing in the app changes or removes log entries.
 - **Deactivating a jailer** ends their sessions at once. If they are reactivated, they log in again.
 - **Visitor details:** The CNIC must be 13 digits (stored as `35202-1234567-1`) and the contact a Pakistani mobile number (stored as `03001234567`); see `backend/services/validation.js`. Staff can see visitors' details.
 - **Password rules:** New passwords (sign-up, adding a jailer or warden, reset) need at least 8 characters, and common passwords or the email address itself are refused; see `backend/services/passwordRules.js`. Older, shorter passwords still log in until they are changed.
