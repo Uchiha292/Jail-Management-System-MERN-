@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCells } from '../../api/cells';
-import { addPrisoner, deletePrisoner, getPrisonerPage, getPrisoners, updatePrisoner } from '../../api/prisoners';
+import { addPrisoner, deletePrisoner, getPrisoners, updatePrisoner } from '../../api/prisoners';
 import Alert from '../../components/Alert';
 import { useToast } from '../../components/Toasts';
-import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { Badge, Dialog, Field, LoadingRows, PageHeader, Pager } from '../../components/ui';
 import { getAuth } from '../../lib/auth';
 import { downloadCsv } from '../../lib/csv';
 import { dayKey, formatDay, todayUtcKey } from '../../lib/dates';
+import { fetchAllPages } from '../../lib/paging';
 
 const PAGE_SIZE = 25;
 
@@ -52,7 +53,7 @@ const PrisonerManager = () => {
   const page = Math.max(1, Number(params.get('page')) || 1);
   const filterKey = JSON.stringify(filters); // changes only when a filter does
 
-  const [result, setResult] = useState(null); // { prisoners, total, page, pages }
+  const [result, setResult] = useState(null); // { data, pagination }
   const [cells, setCells] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -97,11 +98,12 @@ const PrisonerManager = () => {
   const latest = useRef(0);
   const load = useCallback(() => {
     const request = ++latest.current;
-    return getPrisonerPage(JSON.parse(filterKey), page, PAGE_SIZE)
+    return getPrisoners({ ...JSON.parse(filterKey), page, limit: PAGE_SIZE })
       .then((data) => {
         if (request !== latest.current) return;
         // Past the last page (e.g. after deleting its only prisoner): go to the last one.
-        if (data.page > data.pages) setParam('page', data.pages > 1 ? String(data.pages) : '');
+        const { totalPages } = data.pagination;
+        if (page > totalPages) setParam('page', totalPages > 1 ? String(totalPages) : '');
         setResult(data);
         setLoadError('');
       })
@@ -117,7 +119,7 @@ const PrisonerManager = () => {
     load();
   }, [load]);
 
-  const reloadCells = () => getCells().then(setCells).catch(() => {});
+  const reloadCells = () => fetchAllPages(getCells).then(setCells).catch(() => {});
   useEffect(() => {
     reloadCells();
   }, []);
@@ -178,9 +180,8 @@ const PrisonerManager = () => {
     setError('');
     const putBack = () => load();
     setResult((current) => ({
-      ...current,
-      total: current.total - 1,
-      prisoners: current.prisoners.filter((p) => p._id !== prisoner._id),
+      data: current.data.filter((p) => p._id !== prisoner._id),
+      pagination: { ...current.pagination, total: current.pagination.total - 1 },
     }));
     toast.later({
       message: `Deleted ${prisoner.name}'s record. You can restore it from the Audit log.`,
@@ -202,7 +203,7 @@ const PrisonerManager = () => {
     setExporting(true);
     setError('');
     try {
-      downloadCsv('prisoners', await getPrisoners(filters), CSV_COLUMNS);
+      downloadCsv('prisoners', await fetchAllPages((paging) => getPrisoners({ ...filters, ...paging })), CSV_COLUMNS);
     } catch {
       setError("Couldn't download the list. Try again.");
     } finally {
@@ -218,9 +219,8 @@ const PrisonerManager = () => {
   });
 
   const filtered = Object.keys(filters).some((key) => key !== 'sort' && key !== 'order');
-  const prisoners = result?.prisoners ?? [];
-  const total = result?.total ?? 0;
-  const first = (page - 1) * PAGE_SIZE + 1;
+  const prisoners = result?.data ?? [];
+  const total = result?.pagination.total ?? 0;
   const sort = filters.sort ?? 'name';
 
   return (
@@ -317,22 +317,7 @@ const PrisonerManager = () => {
                 </tbody>
               </table>
             </div>
-            {result.pages > 1 && (
-              <nav className="ui-pager" aria-label="Pages">
-                <span className="ui-cell-muted">
-                  {first}–{first + prisoners.length - 1} of {total}
-                </span>
-                <div className="ui-pager-buttons">
-                  <button type="button" className="ui-button" disabled={page <= 1} onClick={() => setParam('page', page > 2 ? String(page - 1) : '')}>
-                    Previous
-                  </button>
-                  <span className="ui-cell-muted" style={{ alignSelf: 'center' }}>Page {page} of {result.pages}</span>
-                  <button type="button" className="ui-button" disabled={page >= result.pages} onClick={() => setParam('page', String(page + 1))}>
-                    Next
-                  </button>
-                </div>
-              </nav>
-            )}
+            <Pager pagination={result.pagination} shown={prisoners.length} onPage={(n) => setParam('page', n > 1 ? String(n) : '')} />
           </>
         )}
       </section>

@@ -4,6 +4,9 @@ const { logDeletion } = require("../services/auditLog");
 const Prisoner = require("../models/Prisoner");
 const { ROLES } = require("../middleware/authMiddleware");
 const { isValidObjectId } = require("../services/validation");
+const { findPage, pagingOr400 } = require("../services/pagination");
+
+const SEVERITIES = Incident.schema.path("severity").enumValues;
 
 const MODEL_BY_ROLE = { [ROLES.JAILER]: "Jailer", [ROLES.WARDEN]: "Warden" };
 
@@ -32,10 +35,26 @@ const mayChange = (incident, user) =>
 
 const NOT_YOURS = "Only the staff member who reported this incident can change it.";
 
+// GET /api/incidents?severity=High&page&limit: newest first. Besides the page
+// ({ data, pagination }) it answers counts: how many incidents of each
+// severity there are in all, for the page's filter tabs.
 const getAllIncidents = async (req, res) => {
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
+  const { severity } = req.query;
+  if (severity !== undefined && !SEVERITIES.includes(severity)) {
+    return res.status(400).json({ message: `severity must be one of: ${SEVERITIES.join(", ")}.` });
+  }
+
   try {
-    const incidents = await withDetails(Incident.find());
-    res.status(200).json(incidents);
+    const filter = severity ? { severity } : {};
+    const [page, bySeverity] = await Promise.all([
+      findPage(Incident, filter, paging, (query) => withDetails(query.sort({ date: -1, _id: -1 }))),
+      Incident.aggregate([{ $group: { _id: "$severity", count: { $sum: 1 } } }]),
+    ]);
+    const counts = Object.fromEntries(SEVERITIES.map((level) => [level, 0]));
+    for (const { _id, count } of bySeverity) if (_id in counts) counts[_id] = count;
+    res.status(200).json({ ...page, counts });
   } catch (error) {
     res.status(500).json({ message: "Error retrieving incidents", error });
   }

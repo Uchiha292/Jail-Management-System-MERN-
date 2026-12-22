@@ -33,8 +33,9 @@ function VisitationRequest() {
 
   useEffect(() => {
     if (!user?.email) return;
-    getVisitHistory(user.email)
-      .then((visits) => {
+    // The 50 latest requests are plenty to find 5 different prisoners.
+    getVisitHistory(user.email, { limit: 50 })
+      .then(({ data: visits }) => {
         const seen = new Map();
         visits.forEach((v) => {
           if (v.prisonerId?._id && !seen.has(v.prisonerId._id)) seen.set(v.prisonerId._id, v.prisonerId);

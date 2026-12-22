@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { addGuideline, deleteGuideline, getGuidelines, updateGuideline } from '../../api/guidelines';
 import Alert from '../../components/Alert';
 import { useToast } from '../../components/Toasts';
-import { LoadingRows } from '../../components/ui';
+import { LoadingRows, Pager } from '../../components/ui';
+import { usePagedList } from '../../lib/usePagedList';
 
 // Fields for a guideline, used both to add one and to edit one in place.
 const GuidelineFields = ({ idPrefix, value, onChange }) => (
@@ -36,9 +37,8 @@ const EMPTY = { title: '', description: '' };
 
 // Wardens see every guideline visitors see, and add, edit or delete them here.
 const ManageGuidelines = () => {
-  const [guidelines, setGuidelines] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const list = usePagedList(getGuidelines, {}, { limit: 25 });
+  const { items: guidelines, setItems: setGuidelines, reload } = list;
   const [error, setError] = useState('');
 
   const [draft, setDraft] = useState(EMPTY);
@@ -49,13 +49,6 @@ const ManageGuidelines = () => {
   const [busyId, setBusyId] = useState(null);
   const toast = useToast();
 
-  useEffect(() => {
-    getGuidelines()
-      .then(setGuidelines)
-      .catch(() => setLoadError("Couldn't load the guidelines. Refresh to try again."))
-      .finally(() => setLoading(false));
-  }, []);
-
   const clearMessages = () => setError('');
 
   const handleAdd = async (e) => {
@@ -64,7 +57,11 @@ const ManageGuidelines = () => {
     setAdding(true);
     try {
       const { guideline } = await addGuideline(draft);
-      setGuidelines((current) => [...current, guideline]);
+      // New guidelines go last: show the last page, where it is.
+      const { total = 0, limit = 25 } = list.pagination ?? {};
+      const lastPage = Math.ceil((total + 1) / limit);
+      if (lastPage === list.page) reload();
+      else list.setPage(lastPage);
       setDraft(EMPTY);
       toast.show(`Added “${guideline.title}”. Visitors can see it now.`);
     } catch (err) {
@@ -100,7 +97,10 @@ const ManageGuidelines = () => {
     setGuidelines((current) => current.filter((g) => g._id !== guideline._id));
     toast.later({
       message: `Deleted “${guideline.title}”. Visitors no longer see it.`,
-      run: () => deleteGuideline(guideline._id),
+      run: async () => {
+        await deleteGuideline(guideline._id);
+        reload(); // brings the next guideline up from the following page
+      },
       undo: putBack,
       failed: (err) => {
         putBack();
@@ -131,11 +131,11 @@ const ManageGuidelines = () => {
       </form>
 
       <section className="ui-card">
-        <h2 className="ui-card-title">Published ({guidelines.length})</h2>
-        {loading ? (
+        <h2 className="ui-card-title">Published ({list.pagination?.total ?? 0})</h2>
+        {list.loading && guidelines.length === 0 ? (
           <LoadingRows />
-        ) : loadError ? (
-          <Alert tone="error">{loadError}</Alert>
+        ) : list.error ? (
+          <Alert tone="error">Couldn&apos;t load the guidelines. Refresh to try again.</Alert>
         ) : guidelines.length === 0 ? (
           <p className="ui-empty">No guidelines yet. Visitors see an empty page until you add one.</p>
         ) : (
@@ -188,6 +188,7 @@ const ManageGuidelines = () => {
             )}
           </ul>
         )}
+        <Pager pagination={list.pagination} shown={guidelines.length} onPage={list.setPage} disabled={list.loading} />
       </section>
     </div>
   );

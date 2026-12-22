@@ -1,6 +1,7 @@
 // Shared building blocks for pages. Styles are in styles/ui.css.
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { downloadCsv } from '../lib/csv';
+import { fetchAllPages, rangeText } from '../lib/paging';
 
 // Page title, a line under it, and buttons on the right.
 export const PageHeader = ({ title, subtitle, children }) => (
@@ -107,3 +108,46 @@ export const DownloadCsv = ({ name, rows, columns, label = 'Download CSV' }) => 
     {label}
   </button>
 );
+
+// "11–20 of 45" and Previous / Next under a paged list. Hidden when the list
+// fits on one page. `pagination` is the API's block; onPage(n) changes page.
+export const Pager = ({ pagination, shown, onPage, disabled }) => {
+  if (!pagination || pagination.totalPages <= 1) return null;
+  const { page, totalPages, hasPrevPage, hasNextPage } = pagination;
+  return (
+    <nav className="ui-pager" aria-label="Pages">
+      <span className="ui-cell-muted">{rangeText(pagination, shown)}</span>
+      <div className="ui-pager-buttons">
+        <button type="button" className="ui-button" disabled={disabled || !hasPrevPage} onClick={() => onPage(page - 1)}>
+          Previous
+        </button>
+        <span className="ui-cell-muted" style={{ alignSelf: 'center' }}>Page {page} of {totalPages}</span>
+        <button type="button" className="ui-button" disabled={disabled || !hasNextPage} onClick={() => onPage(page + 1)}>
+          Next
+        </button>
+      </div>
+    </nav>
+  );
+};
+
+// A button that saves a whole paged list as a CSV file, not only the page
+// shown: `fetchPage({ page, limit })` is the list's API call. onError(message)
+// is called if it can't be loaded.
+export const DownloadAllCsv = ({ name, fetchPage, columns, label = 'Download CSV', disabled, onError }) => {
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      downloadCsv(name, await fetchAllPages(fetchPage), columns);
+    } catch {
+      onError?.("Couldn't download the list. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="ui-button" disabled={disabled || busy} onClick={download}>
+      {busy ? 'Preparing…' : label}
+    </button>
+  );
+};

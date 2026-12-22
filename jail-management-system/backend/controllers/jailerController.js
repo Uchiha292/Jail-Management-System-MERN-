@@ -4,6 +4,7 @@ const { inTransaction } = require("../services/transaction");
 const { logAction } = require("../services/auditLog");
 const { passwordProblem } = require("../services/passwordRules");
 const { readEmail, isValidObjectId } = require("../services/validation");
+const { findPage, pagingOr400 } = require("../services/pagination");
 
 const EMAIL_TAKEN = "Email already registered";
 const BAD_ID = "Invalid jailer ID format.";
@@ -124,10 +125,18 @@ const activateJailer = setActive(true);
 
 
 // Get all jailers
+// GET /api/jailer?page&limit: by name, with counts: { active, deactivated }
+// across every jailer account.
 const getAllJailers = async (req, res) => {
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
   try {
-    const jailers = await Jailer.find();
-    res.status(200).json(jailers);
+    const [page, active, all] = await Promise.all([
+      findPage(Jailer, {}, paging, (query) => query.sort({ name: 1, _id: 1 })),
+      Jailer.countDocuments({ isActive: { $ne: false } }),
+      Jailer.countDocuments({}),
+    ]);
+    res.status(200).json({ ...page, counts: { active, deactivated: all - active } });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
   }

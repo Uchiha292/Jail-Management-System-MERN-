@@ -4,7 +4,7 @@ import { getGuidelines } from '../../api/guidelines';
 import { getVisitHistory } from '../../api/visitationRequests';
 import { Badge, DashboardHeader, Panel, PanelRow, PanelState, StatCard, StatGrid } from '../../components/Dashboard';
 import { getAuth } from '../../lib/auth';
-import { daysFromToday, formatDay, greeting, relativeDay } from '../../lib/dates';
+import { formatDay, greeting, relativeDay } from '../../lib/dates';
 import { useDashboardData } from '../../lib/useDashboardData';
 
 const STATUS_NOTE = {
@@ -19,21 +19,27 @@ const VisitorHomePage = () => {
   const email = user?.email;
   const firstName = user?.name?.split(' ')[0];
 
+  // Each count is the total of a one-item page; the server does the counting.
   const loaders = useMemo(
-    () => ({ visits: () => getVisitHistory(email), guidelines: getGuidelines }),
+    () => ({
+      // Visits still to come that may go ahead (pending or approved), soonest first.
+      upcoming: () => getVisitHistory(email, { when: 'upcoming', status: 'Pending,Approved', limit: 1 }),
+      awaiting: () => getVisitHistory(email, { when: 'upcoming', status: 'Pending', limit: 1 }),
+      // The latest requests, and how many there are in all.
+      recent: () => getVisitHistory(email, { limit: 5 }),
+      guidelines: () => getGuidelines({ limit: 4 }),
+    }),
     [email]
   );
-  const { loading, data, failed } = useDashboardData(loaders);
+  const { loading, data, failed: failedSource } = useDashboardData(loaders);
+  const failed = { visits: failedSource.upcoming || failedSource.awaiting || failedSource.recent, guidelines: failedSource.guidelines };
 
-  const visits = data.visits ?? [];
-  // Visits still to come that may go ahead (pending or approved), soonest first.
-  const upcoming = visits
-    .filter((v) => daysFromToday(v.visitDate) >= 0 && (v.status === 'Pending' || v.status === 'Approved'))
-    .sort((a, b) => new Date(a.visitDate) - new Date(b.visitDate));
-  const next = upcoming[0];
-  const awaiting = upcoming.filter((v) => v.status === 'Pending').length;
-  const recent = [...visits].sort((a, b) => new Date(b.requestDate ?? b.visitDate) - new Date(a.requestDate ?? a.visitDate));
-  const guidelines = data.guidelines ?? [];
+  const next = data.upcoming?.data[0];
+  const upcomingCount = data.upcoming?.pagination.total ?? 0;
+  const awaiting = data.awaiting?.pagination.total ?? 0;
+  const recent = data.recent?.data ?? [];
+  const requestCount = data.recent?.pagination.total ?? 0;
+  const guidelines = data.guidelines?.data ?? [];
 
   return (
     <div className="dashboard">
@@ -59,7 +65,7 @@ const VisitorHomePage = () => {
             <div>
               <p className="next-visit-label">Your next visit</p>
               <p className="next-visit-title">
-                {visits.length ? 'You have no upcoming visits.' : 'You haven’t requested a visit yet.'}
+                {requestCount ? 'You have no upcoming visits.' : 'You haven’t requested a visit yet.'}
               </p>
               <p className="next-visit-meta">Choose a prisoner and a date, and staff will review your request.</p>
             </div>
@@ -71,8 +77,8 @@ const VisitorHomePage = () => {
       <StatGrid>
         <StatCard
           label="Upcoming visits"
-          value={upcoming.length}
-          detail={upcoming.length ? `Next: ${relativeDay(upcoming[0].visitDate)}` : 'None booked'}
+          value={upcomingCount}
+          detail={next ? `Next: ${relativeDay(next.visitDate)}` : 'None booked'}
           to="/visitation-history"
           loading={loading}
           failed={failed.visits}
@@ -88,7 +94,7 @@ const VisitorHomePage = () => {
         />
         <StatCard
           label="All requests"
-          value={visits.length}
+          value={requestCount}
           detail="Past and upcoming"
           to="/visitation-history"
           loading={loading}
@@ -98,9 +104,9 @@ const VisitorHomePage = () => {
 
       <div className="panel-grid">
         <Panel title="Your recent requests" linkTo="/visitation-history">
-          <PanelState loading={loading} failed={failed.visits} empty={visits.length === 0 && 'Your requests will appear here.'}>
+          <PanelState loading={loading} failed={failed.visits} empty={recent.length === 0 && 'Your requests will appear here.'}>
             <ul>
-              {recent.slice(0, 5).map((v) => (
+              {recent.map((v) => (
                 <PanelRow
                   key={v._id}
                   to="/visitation-history"
@@ -115,7 +121,7 @@ const VisitorHomePage = () => {
         <Panel title="Before you visit" linkTo="/guidelines" linkLabel="All guidelines">
           <PanelState loading={loading} failed={failed.guidelines} empty={guidelines.length === 0 && 'No guidelines published yet.'}>
             <ul>
-              {guidelines.slice(0, 4).map((g) => (
+              {guidelines.map((g) => (
                 <PanelRow key={g._id} to="/guidelines" title={g.title} meta={g.description} />
               ))}
             </ul>

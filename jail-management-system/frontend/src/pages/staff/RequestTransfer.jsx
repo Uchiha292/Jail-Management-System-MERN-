@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getPrisoners } from '../../api/prisoners';
-import { getPendingTransfers, getTransferHistory, requestTransfer } from '../../api/transfers';
+import { getFacilities, getPendingTransfers, getPrisonerTransferHistory, requestTransfer } from '../../api/transfers';
 import Alert from '../../components/Alert';
-import { Badge, LoadingRows } from '../../components/ui';
+import { Badge, Pager } from '../../components/ui';
 import PrisonerPicker from '../../components/PrisonerPicker';
 import { getAuth } from '../../lib/auth';
 import { formatDay } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
 
 const EMPTY_FORM = { prisonerId: '', fromFacility: '', toFacility: '', transferDate: '' };
 
@@ -14,45 +14,49 @@ const EMPTY_FORM = { prisonerId: '', fromFacility: '', toFacility: '', transferD
 // The request waits as Pending until a warden approves or rejects it.
 const RequestTransfer = () => {
   const isWarden = getAuth().role === 'warden';
-  const [prisoners, setPrisoners] = useState([]);
-  const [pending, setPending] = useState([]);
-  const [history, setHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  // Transfers waiting for a decision, a page at a time.
+  const pendingList = usePagedList(getPendingTransfers);
+  const pending = pendingList.items;
+  // Facility names used before, offered as suggestions so spellings stay consistent.
+  const [facilities, setFacilities] = useState([]);
+  // A note about the picked prisoner, e.g. that they already have a pending transfer.
+  const [prisonerNote, setPrisonerNote] = useState('');
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [picker, setPicker] = useState(0); // changed to empty the picker after a request
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
   useEffect(() => {
-    Promise.all([getPrisoners(), getPendingTransfers(), getTransferHistory()])
-      .then(([allPrisoners, pendingData, historyData]) => {
-        setPrisoners(allPrisoners);
-        setPending(pendingData.transfers ?? []);
-        setHistory(historyData.transfers ?? []);
-      })
-      .catch(() => setLoadError("Couldn't load prisoners and transfers. Refresh to try again."))
-      .finally(() => setLoading(false));
+    getFacilities()
+      .then(({ data }) => setFacilities(data))
+      .catch(() => {});
   }, []);
-
-  // A prisoner may have only one pending transfer, so those are not offered.
-  const pendingIds = new Set(pending.map((t) => t.prisoner?._id));
-  const available = prisoners.filter((p) => !pendingIds.has(p._id));
-
-  // Facility names used before, offered as suggestions so spellings stay consistent.
-  const facilities = [...new Set(history.flatMap((t) => [t.fromFacility, t.toFacility]))].filter(Boolean).sort();
 
   const update = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
+  // Only the latest pick's lookups count.
+  const picked = useRef('');
   const handlePrisoner = (prisonerId) => {
-    // Where the prisoner was last sent is where they are now, if they were ever transferred.
-    const lastMove = history.find((t) => t.prisoner?._id === prisonerId && t.status === 'Approved');
-    setForm((current) => ({
-      ...current,
-      prisonerId,
-      fromFacility: prisonerId && lastMove ? lastMove.toFacility : current.fromFacility,
-    }));
+    picked.current = prisonerId;
+    setPrisonerNote('');
+    setForm((current) => ({ ...current, prisonerId }));
+    if (!prisonerId) return;
+    // A prisoner may have only one pending transfer (the server refuses a
+    // second). Where they were last sent is where they are now, if anywhere.
+    Promise.all([
+      getPrisonerTransferHistory(prisonerId, { status: 'Pending', limit: 1 }),
+      getPrisonerTransferHistory(prisonerId, { status: 'Approved', limit: 1 }),
+    ])
+      .then(([waiting, approved]) => {
+        if (picked.current !== prisonerId) return;
+        const open = waiting.data[0];
+        if (open) setPrisonerNote(`This prisoner already has a transfer waiting for a decision (${open.fromFacility} → ${open.toFacility}).`);
+        const lastMove = approved.data[0];
+        if (lastMove) setForm((current) => ({ ...current, fromFacility: lastMove.toFacility }));
+      })
+      .catch(() => {});
   };
 
   const handleSubmit = async (e) => {
@@ -66,24 +70,20 @@ const RequestTransfer = () => {
     setSaving(true);
     try {
       const { transfer } = await requestTransfer(form);
-      setPending((current) => [transfer, ...current]);
       setSuccess(`Transfer requested for ${transfer.prisoner?.name ?? 'the prisoner'}. A warden will approve or reject it.`);
       setForm(EMPTY_FORM);
+      setPrisonerNote('');
+      setPicker((n) => n + 1);
+      pendingList.reload();
+      if (![transfer.fromFacility, transfer.toFacility].every((name) => facilities.includes(name))) {
+        getFacilities().then(({ data }) => setFacilities(data)).catch(() => {});
+      }
     } catch (err) {
       setError(err.response?.data?.message || "Couldn't request the transfer. Please try again.");
     } finally {
       setSaving(false);
     }
   };
-
-  if (loading) {
-    return (
-      <div className="ui-page">
-        <span className="skeleton skeleton-line" style={{ width: 220, height: '1.6rem', marginBottom: 24 }} />
-        <div className="ui-card"><LoadingRows rows={5} /></div>
-      </div>
-    );
-  }
 
   return (
     <div className="ui-page">
@@ -94,8 +94,6 @@ const RequestTransfer = () => {
         </div>
       </header>
 
-      <Alert tone="error">{loadError}</Alert>
-
       <form className="ui-card" onSubmit={handleSubmit}>
         <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
         <Alert tone="success" onDismiss={() => setSuccess('')}>{success}</Alert>
@@ -104,16 +102,13 @@ const RequestTransfer = () => {
           <div className="ui-field ui-field--wide">
             <label className="ui-label" htmlFor="transfer-prisoner">Prisoner</label>
             <PrisonerPicker
+              key={picker}
               id="transfer-prisoner"
-              prisoners={available}
               value={form.prisonerId}
               onChange={handlePrisoner}
               required
-              disabled={!!loadError}
             />
-            {pendingIds.size > 0 && (
-              <p className="ui-hint">Prisoners who already have a pending transfer are not listed.</p>
-            )}
+            {prisonerNote && <p className="ui-hint ui-text-danger">{prisonerNote}</p>}
           </div>
 
           <div className="ui-field">
@@ -160,7 +155,7 @@ const RequestTransfer = () => {
         </datalist>
 
         <div className="ui-actions">
-          <button type="submit" className="ui-button ui-button--primary" disabled={saving || !!loadError}>
+          <button type="submit" className="ui-button ui-button--primary" disabled={saving}>
             {saving ? 'Requesting…' : 'Request transfer'}
           </button>
         </div>
@@ -173,7 +168,11 @@ const RequestTransfer = () => {
             <Link to="/warden/manage-transfers/pending" className="ui-button ui-button--small">Decide transfers</Link>
           )}
         </div>
-        {pending.length === 0 ? (
+        {pendingList.loading && pending.length === 0 ? (
+          <p className="ui-empty">Loading…</p>
+        ) : pendingList.error ? (
+          <Alert tone="error">Couldn&apos;t load the transfers waiting for a decision. Refresh to try again.</Alert>
+        ) : pending.length === 0 ? (
           <p className="ui-empty">No transfers are waiting for a decision.</p>
         ) : (
           <div className="ui-table-wrap">
@@ -199,6 +198,7 @@ const RequestTransfer = () => {
             </table>
           </div>
         )}
+        <Pager pagination={pendingList.pagination} shown={pending.length} onPage={pendingList.setPage} disabled={pendingList.loading} />
       </section>
     </div>
   );

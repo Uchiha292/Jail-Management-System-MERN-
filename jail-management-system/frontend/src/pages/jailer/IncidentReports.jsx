@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { addIncident, deleteIncident, getIncidents, updateIncident } from '../../api/incidents';
-import { getPrisoners } from '../../api/prisoners';
 import Alert from '../../components/Alert';
 import PrisonerPicker from '../../components/PrisonerPicker';
 import { useToast } from '../../components/Toasts';
-import { Badge, Dialog, DownloadCsv, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { Badge, Dialog, DownloadAllCsv, Field, LoadingRows, PageHeader, Pager } from '../../components/ui';
 import { getAuth } from '../../lib/auth';
 import { formatEventDay } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
 
 const EMPTY = { prisoner: '', description: '', severity: '' };
 const SEVERITIES = ['High', 'Medium', 'Low'];
@@ -23,12 +23,13 @@ const mayChange = (incident, { role, user }) => {
 const reporterName = (incident) => incident.reportedBy?.name ?? 'Not recorded';
 
 const IncidentReports = () => {
-  const [incidents, setIncidents] = useState([]);
-  const [prisoners, setPrisoners] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [severity, setSeverity] = useState('All');
+  const filter = severity === 'All' ? {} : { severity };
+  // One page, newest first; counts gives each severity's total for the tabs.
+  const list = usePagedList(getIncidents, filter, { limit: 25 });
+  const { items: shown, setItems, reload } = list;
+  const counts = list.extra.counts ?? {};
   const toast = useToast();
 
   // The dialog: null = closed, { incident: null } = adding, { incident } = editing
@@ -38,16 +39,6 @@ const IncidentReports = () => {
   const [saving, setSaving] = useState(false);
   const editing = form?.incident ?? null;
   const me = getAuth();
-
-  useEffect(() => {
-    Promise.all([getIncidents(), getPrisoners()])
-      .then(([allIncidents, allPrisoners]) => {
-        setIncidents(allIncidents);
-        setPrisoners(allPrisoners);
-      })
-      .catch(() => setLoadError("Couldn't load incidents. Refresh to try again."))
-      .finally(() => setLoading(false));
-  }, []);
 
   const openForm = (incident) => {
     setFormError('');
@@ -68,14 +59,11 @@ const IncidentReports = () => {
     setSaving(true);
     setFormError('');
     try {
-      if (editing) {
-        const updated = await updateIncident(editing._id, formData);
-        setIncidents((current) => current.map((i) => (i._id === updated._id ? updated : i)));
-      } else {
-        const added = await addIncident(formData);
-        setIncidents((current) => [...current, added]);
-      }
+      if (editing) await updateIncident(editing._id, formData);
+      else await addIncident(formData);
       setForm(null);
+      // A new incident goes to the top; a changed severity may leave this tab.
+      reload();
     } catch (err) {
       setFormError(err.response?.data?.message || "Couldn't save the incident.");
     } finally {
@@ -86,11 +74,14 @@ const IncidentReports = () => {
   // Gone from the list at once; deleted on the server unless undone.
   const handleDelete = (incident) => {
     setError('');
-    const putBack = () => setIncidents((current) => [...current, incident]);
-    setIncidents((current) => current.filter((i) => i._id !== incident._id));
+    const putBack = () => reload();
+    setItems((current) => current.filter((i) => i._id !== incident._id));
     toast.later({
       message: `Deleted the incident involving ${incident.prisoner?.name ?? 'a deleted prisoner'}.`,
-      run: () => deleteIncident(incident._id),
+      run: async () => {
+        await deleteIncident(incident._id);
+        reload(); // brings the next incident up from the following page
+      },
       undo: putBack,
       failed: (err) => {
         putBack();
@@ -99,17 +90,17 @@ const IncidentReports = () => {
     });
   };
 
-  const newestFirst = [...incidents].sort((a, b) => new Date(b.date) - new Date(a.date));
-  const shown = severity === 'All' ? newestFirst : newestFirst.filter((i) => i.severity === severity);
-  const count = (level) => incidents.filter((i) => i.severity === level).length;
+  const count = (level) => (level === 'All' ? SEVERITIES.reduce((sum, s) => sum + (counts[s] ?? 0), 0) : counts[level] ?? 0);
 
   return (
     <div className="ui-page ui-page--wide">
       <PageHeader title="Incidents" subtitle="Incidents involving prisoners, newest first. Only the person who reported an incident can edit or delete it.">
-        <DownloadCsv
+        <DownloadAllCsv
           name="incidents"
           label={severity === 'All' ? 'Download CSV' : `Download ${severity.toLowerCase()} as CSV`}
-          rows={shown}
+          fetchPage={(paging) => getIncidents({ ...filter, ...paging })}
+          disabled={count(severity) === 0}
+          onError={setError}
           columns={[
             { label: 'Date', value: (i) => new Date(i.date).toLocaleString() },
             { label: 'Prisoner', value: (i) => i.prisoner?.name ?? 'Deleted prisoner' },
@@ -129,15 +120,15 @@ const IncidentReports = () => {
             {['All', ...SEVERITIES].map((level) => (
               <button key={level} type="button" className="ui-tab" aria-pressed={severity === level} onClick={() => setSeverity(level)}>
                 {level}
-                <span className="ui-tab-count">{level === 'All' ? incidents.length : count(level)}</span>
+                <span className="ui-tab-count">{count(level)}</span>
               </button>
             ))}
           </div>
         </div>
-        {loading ? (
+        {list.loading && shown.length === 0 ? (
           <LoadingRows />
-        ) : loadError ? (
-          <Alert tone="error">{loadError}</Alert>
+        ) : list.error ? (
+          <Alert tone="error">Couldn&apos;t load incidents. Refresh to try again.</Alert>
         ) : shown.length === 0 ? (
           <p className="ui-empty">{severity === 'All' ? 'No incidents reported.' : `No ${severity.toLowerCase()} severity incidents.`}</p>
         ) : (
@@ -175,6 +166,7 @@ const IncidentReports = () => {
             </table>
           </div>
         )}
+        <Pager pagination={list.pagination} shown={shown.length} onPage={list.setPage} disabled={list.loading} />
       </section>
 
       <Dialog open={!!form} title={editing ? 'Edit incident' : 'Report an incident'} onClose={() => setForm(null)}>
@@ -183,8 +175,8 @@ const IncidentReports = () => {
           <Field id="incident-prisoner" label="Prisoner">
             <PrisonerPicker
               id="incident-prisoner"
-              prisoners={prisoners}
               value={formData.prisoner}
+              initial={editing?.prisoner ?? null}
               onChange={(prisoner) => setFormData((current) => ({ ...current, prisoner }))}
               required
             />

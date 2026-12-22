@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { addJailer, changeJailerStatus, getJailers, updateJailer } from '../../api/jailers';
 import Alert from '../../components/Alert';
 import { useToast } from '../../components/Toasts';
-import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { Badge, Dialog, Field, LoadingRows, PageHeader, Pager } from '../../components/ui';
 import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '../../lib/passwords';
+import { usePagedList } from '../../lib/usePagedList';
 
 const message = (err, fallback) => err.response?.data?.message || fallback;
 
 const ManageJailers = () => {
-  const [jailers, setJailers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  // One page of jailers by name; counts covers every account.
+  const list = usePagedList(getJailers, {}, { limit: 25 });
+  const { items: jailers, setItems: setJailers, reload } = list;
+  const counts = list.extra.counts;
   const [busy, setBusy] = useState(null);
   const toast = useToast();
 
@@ -21,13 +23,6 @@ const ManageJailers = () => {
   const [saving, setSaving] = useState(false);
   const editing = form?.jailer ?? null;
 
-  const reload = () => getJailers().then(setJailers);
-
-  useEffect(() => {
-    reload()
-      .catch(() => setLoadError("Couldn't load jailers. Refresh to try again."))
-      .finally(() => setLoading(false));
-  }, []);
 
   const openForm = (jailer) => {
     setFormError('');
@@ -71,7 +66,10 @@ const ManageJailers = () => {
       setActive(jailer._id, false);
       toast.later({
         message: `Deactivated ${jailer.name}. They can no longer log in.`,
-        run: () => changeJailerStatus(jailer._id, 'deactivate'),
+        run: async () => {
+          await changeJailerStatus(jailer._id, 'deactivate');
+          reload(); // the counts in the header
+        },
         undo: () => setActive(jailer._id, true),
         failed: (err) => {
           setActive(jailer._id, true);
@@ -84,6 +82,7 @@ const ManageJailers = () => {
     try {
       await changeJailerStatus(jailer._id, 'activate');
       setActive(jailer._id, true);
+      reload(); // the counts in the header
       toast.show(`Activated ${jailer.name}. They can log in again.`);
     } catch (err) {
       toast.show(message(err, "Couldn't activate the jailer."), { tone: 'error' });
@@ -92,19 +91,18 @@ const ManageJailers = () => {
     }
   };
 
-  const active = jailers.filter((j) => j.isActive).length;
 
   return (
     <div className="ui-page">
-      <PageHeader title="Jailers" subtitle={loading ? null : `${active} active · ${jailers.length - active} deactivated`}>
+      <PageHeader title="Jailers" subtitle={counts ? `${counts.active} active · ${counts.deactivated} deactivated` : null}>
         <button type="button" className="ui-button ui-button--primary" onClick={() => openForm(null)}>Add jailer</button>
       </PageHeader>
 
       <section className="ui-card">
-        {loading ? (
+        {list.loading && jailers.length === 0 ? (
           <LoadingRows />
-        ) : loadError ? (
-          <Alert tone="error">{loadError}</Alert>
+        ) : list.error ? (
+          <Alert tone="error">Couldn&apos;t load jailers. Refresh to try again.</Alert>
         ) : jailers.length === 0 ? (
           <p className="ui-empty">No jailers yet. Add one so they can log in.</p>
         ) : (
@@ -143,6 +141,7 @@ const ManageJailers = () => {
             </table>
           </div>
         )}
+        <Pager pagination={list.pagination} shown={jailers.length} onPage={list.setPage} disabled={list.loading} />
       </section>
 
       <Dialog open={!!form} title={editing ? `Edit ${editing.name}` : 'Add a jailer'} onClose={() => setForm(null)}>

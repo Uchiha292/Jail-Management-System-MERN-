@@ -1,6 +1,7 @@
 const Guideline = require("../models/Guideline");
 const { inTransaction } = require("../services/transaction");
 const { logDeletion } = require("../services/auditLog");
+const { findPage, pagingOr400 } = require("../services/pagination");
 
 // A missing title or description, or an ID that is not an ID, is the
 // caller's mistake (400), not a server error.
@@ -30,10 +31,12 @@ const createGuideline = async (req, res) => {
   }
 };
 
+// GET /api/guidelines?page&limit: oldest first, the order they were written in.
 const getAllGuidelines = async (req, res) => {
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
   try {
-    const guidelines = await Guideline.find();
-    res.status(200).json(guidelines);
+    res.status(200).json(await findPage(Guideline, {}, paging, (query) => query.sort({ _id: 1 })));
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "An error occurred while fetching the guidelines." });

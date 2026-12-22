@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { approveVisit, denyVisit, getVisitReviewQueue } from '../../api/visitationRequests';
 import Alert from '../../components/Alert';
 import { useToast } from '../../components/Toasts';
-import { Badge, DownloadCsv, LoadingRows, PageHeader } from '../../components/ui';
+import { Badge, DownloadAllCsv, LoadingRows, PageHeader, Pager } from '../../components/ui';
 import { dayKey, daysFromToday, formatDay, relativeDay } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
 
 const TABS = ['Pending', 'Approved', 'Denied', 'Cancelled', 'All'];
 
@@ -11,23 +12,30 @@ const TABS = ['Pending', 'Approved', 'Denied', 'Cancelled', 'All'];
 const isTyping = (target) => target.closest?.('input, textarea, select, [contenteditable="true"]');
 
 const VisitationHandle = () => {
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [tab, setTab] = useState('Pending');
+  const filter = tab === 'All' ? {} : { status: tab };
+  // One page of the tab's requests. Pending comes soonest visit first (those
+  // need deciding first), the others latest visit first; the server sorts.
+  // counts gives every status's total, for the tabs.
+  const list = usePagedList(getVisitReviewQueue, filter, { limit: 25 });
+  const { items: requests, setItems: setRequests, reload } = list;
+  const counts = list.extra.counts ?? {};
+  const loading = list.loading && requests.length === 0;
   const [busy, setBusy] = useState(null);
   // The row the keyboard shortcuts act on, as an index into `shown`.
   const [selected, setSelected] = useState(0);
   const selectedRow = useRef(null);
   const toast = useToast();
 
-  useEffect(() => {
-    getVisitReviewQueue()
-      .then(setRequests)
-      .catch(() => setLoadError("Couldn't load visit requests. Refresh to try again."))
-      .finally(() => setLoading(false));
-  }, []);
+  // Fetches the page and the counts again a moment after the last decision,
+  // so deciding several in a row isn't interrupted by rows moving.
+  const refreshTimer = useRef(null);
+  const refreshSoon = () => {
+    clearTimeout(refreshTimer.current);
+    refreshTimer.current = setTimeout(reload, 1500);
+  };
+  useEffect(() => () => clearTimeout(refreshTimer.current), []);
 
   const setStatus = (id, status) =>
     setRequests((current) => current.map((r) => (r._id === id ? { ...r, status } : r)));
@@ -41,21 +49,25 @@ const VisitationHandle = () => {
     try {
       await send(request._id);
       setStatus(request._id, status);
+      refreshSoon();
       toast.show(`${status} ${request.visitorId?.name ?? 'the visitor'}'s visit on ${formatDay(request.visitDate)}.`);
     } catch (err) {
       const current = err.response?.status === 409 && err.response.data?.request;
-      if (current) setStatus(request._id, current.status);
+      if (current) {
+        setStatus(request._id, current.status);
+        refreshSoon();
+      }
       setError(err.response?.data?.message || `Couldn't ${status === 'Approved' ? 'approve' : 'deny'} the request.`);
     } finally {
       setBusy(null);
     }
   };
 
-  const count = (status) => (status === 'All' ? requests.length : requests.filter((r) => r.status === status).length);
-  // Pending: soonest visit first, since those need deciding first. Others: newest visit first.
-  const shown = requests
-    .filter((r) => tab === 'All' || r.status === tab)
-    .sort((a, b) => (tab === 'Pending' ? 1 : -1) * (new Date(a.visitDate) - new Date(b.visitDate)));
+  const count = (status) =>
+    status === 'All' ? Object.values(counts).reduce((sum, n) => sum + n, 0) : counts[status] ?? 0;
+  // A decided request leaves its tab at once; the page and the counts are
+  // fetched again once deciding pauses, so the next requests move up.
+  const shown = requests.filter((r) => tab === 'All' || r.status === tab);
   // A decided request leaves the Pending tab; the selection moves onto the next one.
   const current = Math.min(selected, shown.length - 1);
   const currentRequest = shown[current];
@@ -92,10 +104,12 @@ const VisitationHandle = () => {
   return (
     <div className="ui-page ui-page--wide">
       <PageHeader title="Visit requests" subtitle="Approve or deny visitors' requests. A request whose date has passed can only be denied.">
-        <DownloadCsv
+        <DownloadAllCsv
           name={`visit-requests-${tab.toLowerCase()}`}
           label={tab === 'All' ? 'Download CSV' : `Download ${tab.toLowerCase()} as CSV`}
-          rows={shown}
+          fetchPage={(paging) => getVisitReviewQueue({ ...filter, ...paging })}
+          disabled={count(tab) === 0}
+          onError={setError}
           columns={[
             { label: 'Visit date', value: (r) => dayKey(r.visitDate) },
             { label: 'Visitor', value: (r) => r.visitorId?.name ?? 'Unknown visitor' },
@@ -124,8 +138,8 @@ const VisitationHandle = () => {
         </div>
         {loading ? (
           <LoadingRows />
-        ) : loadError ? (
-          <Alert tone="error">{loadError}</Alert>
+        ) : list.error ? (
+          <Alert tone="error">Couldn&apos;t load visit requests. Refresh to try again.</Alert>
         ) : shown.length === 0 ? (
           <p className="ui-empty">{tab === 'Pending' ? 'No requests waiting. All caught up.' : 'Nothing here.'}</p>
         ) : (
@@ -185,6 +199,7 @@ const VisitationHandle = () => {
             </table>
           </div>
         )}
+        <Pager pagination={list.pagination} shown={shown.length} onPage={list.setPage} disabled={list.loading} />
       </section>
     </div>
   );

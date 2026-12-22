@@ -7,6 +7,7 @@ const { assignCell, moveToCell, CellAssignmentError } = require("../services/cel
 const { inTransaction } = require("../services/transaction");
 const { logDeletion } = require("../services/auditLog");
 const { parseSentence } = require("../services/sentence");
+const { readPaging, aggregatePage } = require("../services/pagination");
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -101,9 +102,9 @@ const addPrisoner = async (req, res) => {
 //   ageGroup "under-25", "25-44" or "45-plus" (the demographics report's groups)
 //   sort     "name" (default), "age", "cell", "release" or "newest"
 //   order    "asc" (default) or "desc"; "newest" is newest first either way
-//   page     1, 2, ...: answer one page, as { prisoners, total, page, pageSize, pages }
-//   pageSize prisoners per page, 1-100 (default 25)
-// Without `page` the answer is every matching prisoner, as before. Prisoners
+//   page     1, 2, ... (default 1)
+//   limit    prisoners per page, 1-100 (default 10)
+// The answer is one page: { data, pagination } (services/pagination.js). Prisoners
 // with no release date (life sentences, unknown) come last when sorting by release.
 const AGE_GROUPS = {
   "under-25": { $lt: 25 },
@@ -144,14 +145,8 @@ const readListQuery = (query) => {
   if (sort !== "name") sortStage.nameKey = 1;
   sortStage._id = sortStage._id ?? 1;
 
-  let paging = null;
-  if (query.page !== undefined) {
-    const page = Number(query.page);
-    const pageSize = query.pageSize === undefined ? 25 : Number(query.pageSize);
-    if (!Number.isInteger(page) || page < 1) return { problem: "page must be a whole number, at least 1." };
-    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return { problem: "pageSize must be a whole number from 1 to 100." };
-    paging = { page, pageSize };
-  }
+  const paging = readPaging(query);
+  if (paging.problem) return { problem: paging.problem };
   return { filter, sortStage, paging };
 };
 
@@ -174,28 +169,7 @@ const getAllPrisoners = async (req, res) => {
       { $project: { nameKey: 0, noCell: 0, noRelease: 0 } },
     ];
 
-    if (!paging) {
-      return res.status(200).json(await Prisoner.aggregate(pipeline));
-    }
-
-    const { page, pageSize } = paging;
-    const [result] = await Prisoner.aggregate([
-      ...pipeline,
-      {
-        $facet: {
-          prisoners: [{ $skip: (page - 1) * pageSize }, { $limit: pageSize }],
-          total: [{ $count: "count" }],
-        },
-      },
-    ]);
-    const total = result.total[0]?.count ?? 0;
-    res.status(200).json({
-      prisoners: result.prisoners,
-      total,
-      page,
-      pageSize,
-      pages: Math.max(1, Math.ceil(total / pageSize)),
-    });
+    res.status(200).json(await aggregatePage(Prisoner, pipeline, paging));
   } catch (error) {
     res.status(500).json({
       message: "An error occurred while fetching prisoners.",

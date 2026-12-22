@@ -1,23 +1,15 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { approveTransfer, getPendingTransfers, rejectTransfer } from '../../api/transfers';
 import Alert from '../../components/Alert';
 import { useToast } from '../../components/Toasts';
-import { LoadingRows, PageHeader } from '../../components/ui';
+import { LoadingRows, PageHeader, Pager } from '../../components/ui';
 import { formatDay, relativeDay } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
 
 const PendingTransfers = () => {
-  const [transfers, setTransfers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const list = usePagedList(getPendingTransfers, {}, { limit: 25 });
+  const { items: transfers, setItems: setTransfers, reload } = list;
   const toast = useToast();
-
-  useEffect(() => {
-    getPendingTransfers()
-      .then((data) => setTransfers(data.transfers ?? []))
-      .catch(() => setLoadError("Couldn't load pending transfers. Refresh to try again."))
-      .finally(() => setLoading(false));
-  }, []);
 
   // Approving or rejecting takes the transfer off this list at once; the
   // decision is sent unless undone. If another warden decided it first, the
@@ -38,11 +30,13 @@ const PendingTransfers = () => {
         if (result?.visitsDenied > 0) parts.push(visits(result.visitsDenied, 'pending', 'denied'));
         if (result?.visitsCancelled > 0) parts.push(visits(result.visitsCancelled, 'approved', 'cancelled'));
         if (parts.length) toast.show(`${parts.join(' and ')}: ${name} leaves on the transfer day.`);
+        reload(); // brings the next transfer up from the following page
       },
       undo: putBack,
       failed: (err) => {
         if (err.response?.status === 409) {
           toast.show(err.response.data?.message || 'Another warden already decided this transfer.');
+          reload();
           return false;
         }
         putBack();
@@ -58,10 +52,10 @@ const PendingTransfers = () => {
       </PageHeader>
 
       <section className="ui-card">
-        {loading ? (
+        {list.loading && transfers.length === 0 ? (
           <LoadingRows />
-        ) : loadError ? (
-          <Alert tone="error">{loadError}</Alert>
+        ) : list.error ? (
+          <Alert tone="error">Couldn&apos;t load pending transfers. Refresh to try again.</Alert>
         ) : transfers.length === 0 ? (
           <p className="ui-empty">No transfers are waiting for a decision.</p>
         ) : (
@@ -93,6 +87,7 @@ const PendingTransfers = () => {
             </table>
           </div>
         )}
+        <Pager pagination={list.pagination} shown={transfers.length} onPage={list.setPage} disabled={list.loading} />
       </section>
     </div>
   );

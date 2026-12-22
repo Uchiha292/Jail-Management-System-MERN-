@@ -4,6 +4,10 @@ const { logDeletion } = require("../services/auditLog");
 const Cell=require("../models/Cell");
 const { assignCell, CellAssignmentError } = require("../services/cellAssignment");
 const { isValidObjectId } = require("../services/validation");
+const { findPage, pagingOr400 } = require("../services/pagination");
+
+// Compares the digits in cell numbers as numbers.
+const NUMERIC = { locale: "en", numericOrdering: true };
 
 // The cell and prisoner IDs a request names, checked before any lookup so a
 // malformed one answers 400 rather than a server error.
@@ -13,10 +17,17 @@ const badIds = (res, ...ids) => {
   return true;
 };
 
+// GET /api/cells?page&limit: cells in number order (2 before 10), each with
+// its prisoners. One page: { data, pagination }.
 const getAllCells = async (req, res) => {
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
   try {
-    const AllCells = await Cell.find().populate("prisoners");
-    res.status(200).json(AllCells);
+    res.status(200).json(
+      await findPage(Cell, {}, paging, (query) =>
+        query.sort({ cellNo: 1, _id: 1 }).collation(NUMERIC).populate("prisoners")
+      )
+    );
   } catch (error) {
     res.status(500).json({ message: "Error retrieving cells", error });
   }

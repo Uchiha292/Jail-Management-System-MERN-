@@ -1,26 +1,14 @@
 import { useEffect, useState } from 'react';
-import { getIncidents } from '../../api/incidents';
-import { getIncidentFrequencyReport } from '../../api/reports';
+import { getIncidentFrequencyReport, getIncidentsByMonth } from '../../api/reports';
 import Alert from '../../components/Alert';
-import { BarCell, DownloadCsv, LoadingRows, PageHeader } from '../../components/ui';
+import { BarCell, DownloadAllCsv, LoadingRows, PageHeader, Pager } from '../../components/ui';
+import { usePagedList } from '../../lib/usePagedList';
 
 const MONTHS_SHOWN = 12;
 
-// Incidents in each of the last 12 months (in the user's time zone), oldest first.
-const countByMonth = (incidents) => {
-  const now = new Date();
-  const months = Array.from({ length: MONTHS_SHOWN }, (_, i) => {
-    const start = new Date(now.getFullYear(), now.getMonth() - (MONTHS_SHOWN - 1 - i), 1);
-    return { key: `${start.getFullYear()}-${start.getMonth()}`, start, count: 0 };
-  });
-  const byKey = new Map(months.map((m) => [m.key, m]));
-  incidents.forEach((incident) => {
-    const d = new Date(incident.date);
-    const month = byKey.get(`${d.getFullYear()}-${d.getMonth()}`);
-    if (month) month.count += 1;
-  });
-  return months;
-};
+// The server's { year, month (1-12), count } rows, for the chart.
+const toMonths = (rows) =>
+  rows.map((m) => ({ key: `${m.year}-${m.month}`, start: new Date(m.year, m.month - 1, 1), count: m.count }));
 
 // A column per month. Each column is labelled for screen readers.
 const MonthChart = ({ months }) => {
@@ -49,40 +37,47 @@ const MonthChart = ({ months }) => {
 // How many incidents each prisoner has been involved in, most first, and
 // how many happened each month.
 const IncidentFreqReport = () => {
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  // null while loading, or if the incidents couldn't be loaded (the chart is left out).
+  // One page of prisoners, most incidents first (the server sorts them).
+  const list = usePagedList(getIncidentFrequencyReport, {}, { limit: 25 });
+  const rows = list.items;
+  const loading = list.loading && rows.length === 0;
+  const error = list.error ? "Couldn't load the report. Refresh to try again." : '';
+  const [csvError, setCsvError] = useState('');
+  // null while loading, or if the counts couldn't be loaded (the chart is left out).
   const [months, setMonths] = useState(null);
 
   useEffect(() => {
-    getIncidentFrequencyReport()
-      .then((report) => setRows([...(report.data ?? [])].sort((a, b) => b.incidentCount - a.incidentCount)))
-      .catch(() => setError("Couldn't load the report. Refresh to try again."))
-      .finally(() => setLoading(false));
-    getIncidents()
-      .then((incidents) => setMonths(countByMonth(incidents)))
+    getIncidentsByMonth()
+      .then((report) => setMonths(toMonths(report.data)))
       .catch(() => {});
   }, []);
 
-  const max = Math.max(0, ...rows.map((r) => r.incidentCount));
-  const total = rows.reduce((sum, r) => sum + r.incidentCount, 0);
+  // Bars are scaled to the most incidents anyone has: the first row of page 1.
+  const [max, setMax] = useState(0);
+  useEffect(() => {
+    if (list.pagination?.page === 1) setMax(rows[0]?.incidentCount ?? 0);
+  }, [list.pagination, rows]);
+  const total = list.extra.totalIncidents ?? 0;
+  const prisonerCount = list.pagination?.total ?? 0;
 
   return (
     <div className="ui-page">
       <PageHeader
         title="Incident frequency"
-        subtitle={loading || error ? 'Incidents per prisoner, most first.' : `${total} incidents across ${rows.length} prisoners, most first.`}
+        subtitle={loading || error ? 'Incidents per prisoner, most first.' : `${total} incidents across ${prisonerCount} prisoners, most first.`}
       >
-        <DownloadCsv
+        <DownloadAllCsv
           name="incident-frequency"
-          rows={rows}
+          fetchPage={getIncidentFrequencyReport}
+          disabled={prisonerCount === 0}
+          onError={setCsvError}
           columns={[
             { label: 'Prisoner', value: (r) => r.prisonerName },
             { label: 'Incidents', value: (r) => r.incidentCount },
           ]}
         />
       </PageHeader>
+      <Alert tone="error" onDismiss={() => setCsvError('')}>{csvError}</Alert>
       {months && (
         <section className="ui-card">
           <h2 className="ui-card-title">Per month</h2>
@@ -110,13 +105,14 @@ const IncidentFreqReport = () => {
                 {rows.map((r) => (
                   <tr key={r.prisonerId}>
                     <td data-label="Prisoner">{r.prisonerName}</td>
-                    <td data-label="Incidents" style={{ width: '60%' }}><BarCell value={r.incidentCount} max={max} /></td>
+                    <td data-label="Incidents" style={{ width: '60%' }}><BarCell value={r.incidentCount} max={Math.max(max, r.incidentCount)} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
+        <Pager pagination={list.pagination} shown={rows.length} onPage={list.setPage} disabled={list.loading} />
       </section>
     </div>
   );

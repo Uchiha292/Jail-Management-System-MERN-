@@ -31,7 +31,7 @@ describe("prisoners", () => {
     expect(created.status).toBe(201);
     const id = created.body.prisoner._id;
 
-    expect((await api().get("/api/prisoners").set(auth)).body).toHaveLength(1);
+    expect((await api().get("/api/prisoners").set(auth)).body.data).toHaveLength(1);
     expect((await api().get(`/api/prisoners/${id}`).set(auth)).body.name).toBe("John Doe");
 
     const updated = await api().put(`/api/prisoners/${id}`).set(auth).send({ age: 31, crime: "Fraud" });
@@ -127,7 +127,7 @@ describe("cells", () => {
     expect(await occupants("A1")).toEqual([body.prisoner._id]);
 
     const cells = await api().get("/api/cells").set(auth);
-    expect(cells.body[0].prisoners[0].name).toBe("John Doe"); // populated
+    expect(cells.body.data[0].prisoners[0].name).toBe("John Doe"); // populated
   });
 
   test("a prisoner is not added at all when the cell is full or does not exist", async () => {
@@ -505,13 +505,13 @@ describe("the prisoner list", () => {
     await addPrisoner({ name: "Daud", age: 45, crime: "Car theft", sentenceDuration: "6 months", admittedOn: "2025-01-01" });
   };
   const list = (query) => api().get("/api/prisoners").query(query).set(auth);
-  const names = (res) => (res.body.prisoners ?? res.body).map((p) => p.name);
+  const names = (res) => res.body.data.map((p) => p.name);
 
-  test("without paging, answers every prisoner by name, as before", async () => {
+  test("answers the first page by name when no page is asked for", async () => {
     await seed();
     const res = await list({});
-    expect(Array.isArray(res.body)).toBe(true);
     expect(names(res)).toEqual(["ali khan", "Bilal", "Chand", "Daud"]); // letter case ignored
+    expect(res.body.pagination).toEqual({ page: 1, limit: 10, total: 4, totalPages: 1, hasNextPage: false, hasPrevPage: false });
   });
 
   test("searches name, crime and cell", async () => {
@@ -541,17 +541,19 @@ describe("the prisoner list", () => {
 
   test("pages", async () => {
     await seed();
-    const first = await list({ page: 1, pageSize: 3 });
-    expect(first.body).toMatchObject({ total: 4, page: 1, pageSize: 3, pages: 2 });
+    const first = await list({ page: 1, limit: 3 });
+    expect(first.body.pagination).toEqual({ page: 1, limit: 3, total: 4, totalPages: 2, hasNextPage: true, hasPrevPage: false });
     expect(names(first)).toEqual(["ali khan", "Bilal", "Chand"]);
-    expect(names(await list({ page: 2, pageSize: 3 }))).toEqual(["Daud"]);
-    expect(names(await list({ page: 3, pageSize: 3 }))).toEqual([]);
+    const second = await list({ page: 2, limit: 3 });
+    expect(names(second)).toEqual(["Daud"]);
+    expect(second.body.pagination).toMatchObject({ page: 2, hasNextPage: false, hasPrevPage: true });
+    expect(names(await list({ page: 3, limit: 3 }))).toEqual([]);
 
     const filtered = await list({ page: 1, cell: "none" });
-    expect(filtered.body).toMatchObject({ total: 2, pageSize: 25, pages: 1 });
+    expect(filtered.body.pagination).toMatchObject({ total: 2, limit: 10, totalPages: 1 });
 
     const empty = await list({ page: 1, q: "nobody" });
-    expect(empty.body).toMatchObject({ prisoners: [], total: 0, pages: 1 });
+    expect(empty.body).toEqual({ data: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 1, hasNextPage: false, hasPrevPage: false } });
   });
 
   test.each([
@@ -560,8 +562,11 @@ describe("the prisoner list", () => {
     [{ ageGroup: "old" }],
     [{ page: 0 }],
     [{ page: "x" }],
-    [{ page: 1, pageSize: 101 }],
-    [{ page: 1, pageSize: 0 }],
+    [{ page: 100001 }],
+    [{ page: 1.5 }],
+    [{ limit: 101 }],
+    [{ limit: 0 }],
+    [{ limit: "ten" }],
   ])("refuses %p", async (query) => {
     expect((await list(query)).status).toBe(400);
   });

@@ -7,6 +7,7 @@ const { readEmail, readCnic, readContact } = require("../services/validation");
 const crypto = require("crypto");
 const { sendMail } = require("../services/mailer");
 const { frontendUrl } = require("../services/frontendUrl");
+const { findPage, pagingOr400 } = require("../services/pagination");
 
 const DUPLICATE_FIELD = { email: "Email", cnic: "CNIC", contact: "Contact" };
 
@@ -261,9 +262,10 @@ const googleLoginVisitor = async (req, res) => {
 
 // All visitors (staff only; password hashes are never returned)
 const getAllVisitors = async (req, res) => {
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
   try {
-    const visitors = await Visitor.find();
-    res.status(200).json(visitors);
+    res.status(200).json(await findPage(Visitor, {}, paging, (query) => query.sort({ name: 1, _id: 1 })));
   } catch (error) {
     console.error("Error retrieving visitors:", error.message);
     res.status(500).json({ message: "Failed to retrieve visitors", error: error.message });

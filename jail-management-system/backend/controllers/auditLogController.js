@@ -7,10 +7,9 @@ const Incident = require("../models/Incident");
 const Guideline = require("../models/Guideline");
 const { inTransaction } = require("../services/transaction");
 const { logAction } = require("../services/auditLog");
+const { findPage, pagingOr400 } = require("../services/pagination");
 
 const { ACTIONS } = AuditLog;
-const DEFAULT_LIMIT = 100;
-const MAX_LIMIT = 500;
 
 // The kinds of record that are soft deleted (services/softDelete.js), so can be restored.
 const RESTORABLE = { Prisoner, VisitationRequest, Cell, Incident, Guideline };
@@ -44,13 +43,12 @@ const markRestorable = async (entries) => {
   for (const entry of deletions) entry.restorable = lastIds.has(String(entry._id));
 };
 
-// GET /api/audit-log?limit=100&entity=Prisoner&action=delete: the latest
-// entries, newest first. Each deletion says whether it can be restored.
+// GET /api/audit-log?entity=Prisoner&action=delete&page&limit: entries,
+// newest first, a page at a time ({ data, pagination }). Each deletion says
+// whether it can be restored.
 const getAuditLog = async (req, res) => {
-  const limit = req.query.limit === undefined ? DEFAULT_LIMIT : Number(req.query.limit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
-    return res.status(400).json({ message: `limit must be a whole number from 1 to ${MAX_LIMIT}.` });
-  }
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
   const { entity, action } = req.query;
   if (entity !== undefined && typeof entity !== "string") {
     return res.status(400).json({ message: "entity must be text." });
@@ -63,9 +61,9 @@ const getAuditLog = async (req, res) => {
     const filter = {};
     if (entity) filter.entity = entity;
     if (action) filter.action = action;
-    const entries = await AuditLog.find(filter).sort({ at: -1, _id: -1 }).limit(limit).lean();
-    await markRestorable(entries);
-    res.status(200).json({ entries });
+    const page = await findPage(AuditLog, filter, paging, (query) => query.sort({ at: -1, _id: -1 }).lean());
+    await markRestorable(page.data);
+    res.status(200).json(page);
   } catch (error) {
     res.status(500).json({ message: "Error loading the audit log" });
   }
