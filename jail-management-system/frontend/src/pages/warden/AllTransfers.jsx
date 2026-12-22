@@ -1,22 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getTransferHistory } from '../../api/transfers';
 import Alert from '../../components/Alert';
-import { Badge, DownloadCsv, LoadingRows } from '../../components/ui';
+import { Badge, DownloadAllCsv, LoadingRows, Pager } from '../../components/ui';
 import { dayKey, formatDay } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
 
 // Every transfer ever requested, newest first. A prisoner's name opens their own history.
 const AllTransferHistory = () => {
-  const [transfers, setTransfers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    getTransferHistory()
-      .then((data) => setTransfers(data.transfers ?? []))
-      .catch(() => setError("Couldn't load the transfer history. Refresh to try again."))
-      .finally(() => setLoading(false));
-  }, []);
+  const list = usePagedList(getTransferHistory, {}, { limit: 25 });
+  const transfers = list.items;
+  const [csvError, setCsvError] = useState('');
 
   return (
     <div className="ui-page">
@@ -26,9 +20,11 @@ const AllTransferHistory = () => {
           <p className="ui-page-subtitle">All transfer requests, newest first.</p>
         </div>
         <div className="ui-header-actions">
-          <DownloadCsv
+          <DownloadAllCsv
             name="transfers"
-            rows={transfers}
+            fetchPage={getTransferHistory}
+            disabled={!list.pagination?.total}
+            onError={setCsvError}
             columns={[
               { label: 'Prisoner', value: (t) => t.prisoner?.name ?? 'Deleted prisoner' },
               { label: 'From', value: (t) => t.fromFacility },
@@ -41,11 +37,13 @@ const AllTransferHistory = () => {
         </div>
       </header>
 
+      <Alert tone="error" onDismiss={() => setCsvError('')}>{csvError}</Alert>
+
       <section className="ui-card">
-        {loading ? (
+        {list.loading && transfers.length === 0 ? (
           <LoadingRows />
-        ) : error ? (
-          <Alert tone="error">{error}</Alert>
+        ) : list.error ? (
+          <Alert tone="error">Couldn&apos;t load the transfer history. Refresh to try again.</Alert>
         ) : transfers.length === 0 ? (
           <p className="ui-empty">No transfers have been requested yet.</p>
         ) : (
@@ -78,6 +76,7 @@ const AllTransferHistory = () => {
             </table>
           </div>
         )}
+        <Pager pagination={list.pagination} shown={transfers.length} onPage={list.setPage} disabled={list.loading} />
       </section>
     </div>
   );

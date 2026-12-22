@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
 import { addCell, addPrisonerToCell, deleteCell, getCells, removePrisonerFromCell, updateCellCapacity } from '../../api/cells';
-import { getPrisoners } from '../../api/prisoners';
+import { getDashboard } from '../../api/dashboard';
 import Alert from '../../components/Alert';
+import PrisonerPicker from '../../components/PrisonerPicker';
 import { useToast } from '../../components/Toasts';
-import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { Badge, Dialog, Field, LoadingRows, PageHeader, Pager } from '../../components/ui';
+import { usePagedList } from '../../lib/usePagedList';
 
 const byCellNo = (a, b) => String(a.cellNo).localeCompare(String(b.cellNo), undefined, { numeric: true });
 
 const CellManager = () => {
-  const [cells, setCells] = useState([]);
-  const [prisoners, setPrisoners] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  // One page of cells, in number order (the server sorts them).
+  const list = usePagedList(getCells, {}, { limit: 12 });
+  const { items: cells, setItems: setCells } = list;
+  // Every cell's places, counted by the server: { cellCount, capacity, occupied }.
+  const [totals, setTotals] = useState(null);
   // A failed action (e.g. "Cell A-1 is full") shows above the cells, which stay usable.
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(null); // id of the cell an action is running on
@@ -30,15 +33,14 @@ const CellManager = () => {
   // The prisoner picked in each cell's "add" dropdown, by cell ID
   const [selected, setSelected] = useState({});
 
-  const reload = () => Promise.all([getCells(), getPrisoners()]).then(([allCells, allPrisoners]) => {
-    setCells(allCells);
-    setPrisoners(allPrisoners);
-  });
+  const loadTotals = () =>
+    getDashboard()
+      .then((summary) => setTotals(summary.cells))
+      .catch(() => setTotals(null));
+  const reload = () => Promise.all([list.reload(), loadTotals()]);
 
   useEffect(() => {
-    reload()
-      .catch(() => setLoadError("Couldn't load cells. Refresh to try again."))
-      .finally(() => setLoading(false));
+    loadTotals();
   }, []);
 
   const run = async (cellId, action, failMessage) => {
@@ -111,9 +113,9 @@ const CellManager = () => {
     setSaving(true);
     setFormError('');
     try {
-      const cell = await addCell(formData);
-      setCells((current) => [...current, cell]);
+      await addCell(formData);
       setAdding(false);
+      reload(); // it may sort onto another page
     } catch (err) {
       setFormError(err.response?.data?.message || "Couldn't add the cell."); // e.g. "Cell A-1 already exists"
     } finally {
@@ -135,6 +137,7 @@ const CellManager = () => {
       const updated = await updateCellCapacity(resizing._id, Number(newCapacity));
       setCells((current) => current.map((c) => (c._id === updated._id ? updated : c)));
       setResizing(null);
+      loadTotals();
     } catch (err) {
       setResizeError(err.response?.data?.message || "Couldn't change the number of places."); // e.g. "cannot go below 2"
     } finally {
@@ -142,14 +145,13 @@ const CellManager = () => {
     }
   };
 
-  const totalPlaces = cells.reduce((sum, c) => sum + c.capacity, 0);
-  const usedPlaces = cells.reduce((sum, c) => sum + (c.prisoners?.length ?? 0), 0);
+  const loading = list.loading && cells.length === 0;
 
   return (
     <div className="ui-page ui-page--wide">
       <PageHeader
         title="Cells"
-        subtitle={loading ? null : `${cells.length} cells · ${usedPlaces} of ${totalPlaces} places used`}
+        subtitle={totals ? `${totals.cellCount} cells · ${totals.occupied} of ${totals.capacity} places used` : null}
       >
         <button
           type="button"
@@ -168,8 +170,8 @@ const CellManager = () => {
 
       {loading ? (
         <div className="ui-card"><LoadingRows /></div>
-      ) : loadError ? (
-        <Alert tone="error">{loadError}</Alert>
+      ) : list.error ? (
+        <Alert tone="error">Couldn&apos;t load cells. Refresh to try again.</Alert>
       ) : cells.length === 0 ? (
         <div className="ui-card"><p className="ui-empty">No cells yet. Add the first one.</p></div>
       ) : (
@@ -178,7 +180,6 @@ const CellManager = () => {
             const occupants = cell.prisoners ?? [];
             const full = occupants.length >= cell.capacity;
             const percent = Math.min((occupants.length / cell.capacity) * 100, 100);
-            const candidates = prisoners.filter((p) => !occupants.some((o) => o._id === p._id));
             return (
               <article key={cell._id} className="ui-card cell-card" aria-busy={busy === cell._id}>
                 <header className="cell-card-header">
@@ -212,19 +213,14 @@ const CellManager = () => {
 
                 {!full && (
                   <div className="ui-inline-form cell-add">
-                    <select
-                      className="ui-input"
-                      aria-label={`Prisoner to add to cell ${cell.cellNo}`}
+                    <label className="visually-hidden" htmlFor={`add-to-${cell._id}`}>Prisoner to add to cell {cell.cellNo}</label>
+                    <PrisonerPicker
+                      id={`add-to-${cell._id}`}
+                      placeholder="Add a prisoner…"
                       value={selected[cell._id] ?? ''}
-                      onChange={(e) => setSelected({ ...selected, [cell._id]: e.target.value })}
-                    >
-                      <option value="">Add a prisoner…</option>
-                      {candidates.map((p) => (
-                        <option key={p._id} value={p._id}>
-                          {p.name}{p.cellNumber ? ` (moves from ${p.cellNumber})` : ''}
-                        </option>
-                      ))}
-                    </select>
+                      exclude={(p) => occupants.some((o) => o._id === p._id)}
+                      onChange={(prisonerId) => setSelected((current) => ({ ...current, [cell._id]: prisonerId }))}
+                    />
                     <button
                       type="button"
                       className="ui-button"
@@ -259,6 +255,7 @@ const CellManager = () => {
           })}
         </div>
       )}
+      <Pager pagination={list.pagination} shown={cells.length} onPage={list.setPage} disabled={list.loading} />
 
       <Dialog open={!!resizing} title={`Places in cell ${resizing?.cellNo ?? ''}`} onClose={() => setResizing(null)}>
         <form onSubmit={handleResize}>

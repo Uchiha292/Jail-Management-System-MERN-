@@ -12,7 +12,7 @@ describe("guidelines", () => {
     expect(created.body.guideline.title).toBe("Bring ID"); // trimmed
     const id = created.body.guideline._id;
 
-    expect((await api().get("/api/guidelines")).body).toHaveLength(1);
+    expect((await api().get("/api/guidelines")).body.data).toHaveLength(1);
     expect((await api().get(`/api/guidelines/${id}`)).body.description).toBe("Original CNIC only.");
 
     const edited = await api().put(`/api/guidelines/${id}`).set(auth).send({ title: "Bring ID", description: "CNIC or passport." });
@@ -54,7 +54,7 @@ describe("incidents", () => {
     expect(created.body.date).toBeDefined();
     const id = created.body._id;
 
-    expect((await api().get("/api/incidents").set(auth)).body[0].prisoner.name).toBe("John Doe");
+    expect((await api().get("/api/incidents").set(auth)).body.data[0].prisoner.name).toBe("John Doe");
 
     const updated = await api().put(`/api/incidents/${id}`).set(auth).send({ severity: "Low" });
     expect(updated.body).toMatchObject({ severity: "Low", description: "Fight in the yard" });
@@ -146,7 +146,7 @@ describe("warden reports", () => {
 
   test("are empty when there is nothing to count", async () => {
     const { auth } = await createWarden();
-    expect((await api().get("/api/warden-report/incident-frequency").set(auth)).body).toEqual({ data: [] });
+    expect((await api().get("/api/warden-report/incident-frequency").set(auth)).body).toMatchObject({ data: [], totalIncidents: 0, pagination: { total: 0 } });
     expect((await api().get("/api/warden-report/prisoner-demographics").set(auth)).body).toEqual([]);
   });
 });

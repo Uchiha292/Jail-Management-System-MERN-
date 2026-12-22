@@ -2,7 +2,8 @@ import axios from 'axios';
 
 const body = (response) => response.data;
 
-export const getJailers = () => axios.get('/api/jailer').then(body);
+// One page of jailer accounts by name: { data, pagination }.
+export const getJailers = ({ page, limit } = {}) => axios.get('/api/jailer', { params: { page, limit } }).then(body);
 export const addJailer = (jailer) => axios.post('/api/jailer/add', jailer).then(body);
 export const updateJailer = (id, changes) => axios.put(`/api/jailer/${id}`, changes).then(body);
 

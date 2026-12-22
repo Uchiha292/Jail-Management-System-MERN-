@@ -1,27 +1,53 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { getPrisoners } from '../api/prisoners';
 
-// Pick a prisoner by typing part of their name or cell, for staff pages that
-// already have the prisoner list. Keyboard: arrows move, Enter picks, Escape closes.
-// `value` is the picked prisoner's _id ('' for none); onChange receives the new one.
+const SHOWN = 8;
+
+// Pick a prisoner by typing part of their name, crime or cell, for staff
+// pages. The server is searched as you type (the first 8 matches by name), so
+// the page never needs the whole prisoner list. Keyboard: arrows move, Enter
+// picks, Escape closes.
+// `value` is the picked prisoner's _id ('' for none); onChange(id, prisoner)
+// receives the new one. `initial` is the prisoner already picked when the
+// page opens (e.g. when editing), so its name shows. `exclude(prisoner)`
+// leaves matches out (still counted against the 8).
 // Typing only searches: the pick changes when another prisoner is chosen, and
 // leaving the field shows the current pick again.
-const PrisonerPicker = ({ prisoners, value, onChange, id, placeholder = 'Type a name or cell…', required, disabled }) => {
+const PrisonerPicker = ({ value, onChange, initial, exclude, id, placeholder = 'Type a name or cell…', required, disabled }) => {
   const listId = useId();
-  const selected = prisoners.find((p) => p._id === value);
+  const [picked, setPicked] = useState(initial ?? null);
+  const selected = [picked, initial].find((p) => p && p._id === value);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(false);
   const [active, setActive] = useState(0);
-
-  const text = query.trim().toLowerCase();
-  const matches = prisoners
-    .filter((p) => !text || p.name.toLowerCase().includes(text) || (p.cellNumber ?? '').toLowerCase().includes(text))
-    .slice(0, 8);
+  // { text, prisoners } for the latest search answered, or failed: true.
+  const [results, setResults] = useState(null);
 
   const open = editing && !disabled;
+  const text = query.trim();
+
+  // Search after a short pause in typing; only the latest answer is kept.
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      getPrisoners({ q: text || undefined, limit: SHOWN })
+        .then(({ data }) => !cancelled && setResults({ text, prisoners: data }))
+        .catch(() => !cancelled && setResults({ text, prisoners: [], failed: true }));
+    }, text ? 250 : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, text]);
+
+  const searching = open && results?.text !== text;
+  const matches = (results?.prisoners ?? []).filter((p) => !exclude?.(p));
   const shown = editing ? query : selected?.name ?? '';
 
   const pick = (prisoner) => {
-    onChange(prisoner._id);
+    setPicked(prisoner);
+    onChange(prisoner._id, prisoner);
     setQuery('');
     setEditing(false);
   };
@@ -77,8 +103,12 @@ const PrisonerPicker = ({ prisoners, value, onChange, id, placeholder = 'Type a 
       />
       {open && (
         <ul id={listId} role="listbox" className="ui-combobox-list">
-          {matches.length === 0 ? (
-            <li className="ui-combobox-empty">No prisoner matches “{query}”.</li>
+          {searching && matches.length === 0 ? (
+            <li className="ui-combobox-empty">Searching…</li>
+          ) : results?.failed ? (
+            <li className="ui-combobox-empty">Couldn&apos;t search. Try again.</li>
+          ) : matches.length === 0 ? (
+            <li className="ui-combobox-empty">{text ? `No prisoner matches “${query}”.` : 'No prisoners to choose from.'}</li>
           ) : (
             matches.map((p, i) => (
               <li

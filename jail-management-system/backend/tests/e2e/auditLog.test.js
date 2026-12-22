@@ -25,8 +25,8 @@ test("deleting a prisoner records who did it and the record as it was", async ()
 
   const res = await readLog();
   expect(res.status).toBe(200);
-  expect(res.body.entries).toHaveLength(1);
-  expect(res.body.entries[0]).toMatchObject({
+  expect(res.body.data).toHaveLength(1);
+  expect(res.body.data[0]).toMatchObject({
     action: "delete",
     entity: "Prisoner",
     entityId: String(prisoner._id),
@@ -51,7 +51,7 @@ test("records every kind of deletion, newest first", async () => {
   ];
   for (const [path, who] of deletes) expect((await api().delete(path).set(who.auth)).status).toBe(200);
 
-  const { entries } = (await readLog()).body;
+  const { data: entries } = (await readLog()).body;
   expect(entries.map((e) => [e.entity, e.label, e.actor.role])).toEqual([
     ["Guideline", "Bring ID", "warden"],
     ["Incident", expect.stringMatching(/^High incident on \d{4}-\d{2}-\d{2}$/), "jailer"],
@@ -59,10 +59,10 @@ test("records every kind of deletion, newest first", async () => {
     ["VisitationRequest", expect.stringMatching(/^Visit on /), "warden"],
   ]);
 
-  const cells = (await readLog("?entity=Cell")).body.entries;
+  const cells = (await readLog("?entity=Cell")).body.data;
   expect(cells).toHaveLength(1);
   expect(cells[0].snapshot).toMatchObject({ cellNo: "Z9", capacity: 2 });
-  expect((await readLog("?limit=2")).body.entries).toHaveLength(2);
+  expect((await readLog("?limit=2")).body.data).toHaveLength(2);
 });
 
 test("a refused or missing delete records nothing", async () => {
@@ -88,7 +88,7 @@ test.each([["limit=0"], ["limit=501"], ["limit=ten"], ["entity[$ne]=x"]])("refus
 
 describe("soft delete", () => {
   const deletePrisoner = (id = prisoner._id) => api().delete(`/api/prisoners/${id}`).set(warden.auth);
-  const lastDeletion = async () => (await readLog("?action=delete")).body.entries[0];
+  const lastDeletion = async () => (await readLog("?action=delete")).body.data[0];
   const restore = (entryId) => api().post(`/api/audit-log/${entryId}/restore`).set(warden.auth);
 
   test("a deleted prisoner stays in the database but is gone from every list, lookup and report", async () => {
@@ -99,12 +99,11 @@ describe("soft delete", () => {
     const stored = await Prisoner.collection.findOne({ _id: prisoner._id });
     expect(stored.deletedAt).toBeInstanceOf(Date);
 
-    expect((await api().get("/api/prisoners").set(jailer.auth)).body).toEqual([]);
-    expect((await api().get("/api/prisoners?page=1").set(jailer.auth)).body.total).toBe(0);
+    expect((await api().get("/api/prisoners").set(jailer.auth)).body).toMatchObject({ data: [], pagination: { total: 0 } });
     expect((await api().get(`/api/prisoners/${prisoner._id}`).set(jailer.auth)).status).toBe(404);
     expect((await api().get(`/api/prisoners/lookup?q=${prisoner._id}`).set(visitorAuth)).body).toEqual([]);
     expect((await api().get("/api/warden-report/prisoner-demographics").set(warden.auth)).body).toEqual([]);
-    expect((await api().get("/api/warden-report/incident-frequency").set(warden.auth)).body).toEqual({ data: [] });
+    expect((await api().get("/api/warden-report/incident-frequency").set(warden.auth)).body.data).toEqual([]);
     expect((await deletePrisoner()).status).toBe(404); // deleting twice
   });
 
@@ -139,7 +138,7 @@ describe("soft delete", () => {
     expect(again.status).toBe(409);
     expect(again.body.message).toMatch(/already been undone/);
 
-    const { entries } = (await readLog()).body;
+    const { data: entries } = (await readLog()).body;
     expect(entries[0]).toMatchObject({ action: "restore", entity: "Prisoner", entityId: String(prisoner._id), actor: { role: "warden" } });
     expect(entries.find((e) => e._id === deletion._id).restorable).toBe(false);
   });
@@ -151,7 +150,7 @@ describe("soft delete", () => {
     await deletePrisoner();
     const second = await lastDeletion();
 
-    const { entries } = (await readLog("?action=delete")).body;
+    const { data: entries } = (await readLog("?action=delete")).body;
     expect(entries.map((e) => [e._id, e.restorable])).toEqual([[second._id, true], [first._id, false]]);
     expect((await restore(first._id)).status).toBe(409);
     expect((await restore(second._id)).status).toBe(200);
@@ -197,19 +196,19 @@ describe("soft delete", () => {
     const guideline = (await api().post("/api/guidelines").set(warden.auth).send({ title: "Bring ID", description: "Original only." })).body.guideline;
     await api().delete(`/api/incidents/${incident._id}`).set(jailer.auth);
     await api().delete(`/api/guidelines/${guideline._id}`).set(warden.auth);
-    expect((await api().get("/api/guidelines")).body).toEqual([]);
+    expect((await api().get("/api/guidelines")).body.data).toEqual([]);
 
-    for (const entry of (await readLog("?action=delete")).body.entries) expect((await restore(entry._id)).status).toBe(200);
+    for (const entry of (await readLog("?action=delete")).body.data) expect((await restore(entry._id)).status).toBe(200);
 
-    expect((await api().get("/api/guidelines")).body).toEqual([expect.objectContaining({ title: "Bring ID" })]);
-    const incidents = (await api().get("/api/incidents").set(jailer.auth)).body;
+    expect((await api().get("/api/guidelines")).body.data).toEqual([expect.objectContaining({ title: "Bring ID" })]);
+    const incidents = (await api().get("/api/incidents").set(jailer.auth)).body.data;
     expect(incidents).toEqual([expect.objectContaining({ description: "Fight", severity: "High" })]);
   });
 
   test("refuses to restore what is not a deletion", async () => {
     const { account } = await createJailer();
     await api().patch(`/api/jailer/${account._id}/deactivate`).set(warden.auth);
-    const entry = (await readLog()).body.entries[0];
+    const entry = (await readLog()).body.data[0];
     expect((await restore(entry._id)).status).toBe(400);
     expect((await restore("nope")).status).toBe(400);
     expect((await restore("64b7f0c2a1b2c3d4e5f60718")).status).toBe(404);
@@ -223,7 +222,7 @@ describe("other actions in the log", () => {
     await api().patch(`/api/jailer/${account._id}/deactivate`).set(warden.auth); // already inactive: not logged
     await api().patch(`/api/jailer/${account._id}/activate`).set(warden.auth);
 
-    const { entries } = (await readLog("?entity=Jailer")).body;
+    const { data: entries } = (await readLog("?entity=Jailer")).body;
     expect(entries.map((e) => e.action)).toEqual(["reactivate", "deactivate"]);
     expect(entries[1]).toMatchObject({ label: account.name, snapshot: { email: account.email, isActive: false } });
     expect(entries[1].snapshot.password).toBeUndefined();
@@ -240,7 +239,7 @@ describe("other actions in the log", () => {
     const rejected = await Transfer.create({ prisoner: prisoner._id, fromFacility: "B", toFacility: "C", transferDate: dayFromToday(9) });
     expect((await api().put(`/api/transfer/unapproved-transfers/reject/${rejected._id}`).set(warden.auth)).status).toBe(200);
 
-    const { entries } = (await readLog("?entity=Transfer")).body;
+    const { data: entries } = (await readLog("?entity=Transfer")).body;
     expect(entries.map((e) => [e.action, e.label, e.details ?? null])).toEqual([
       ["reject", "John Doe: B to C", null],
       ["approve", "John Doe: A to B", { visitsDenied: 1, visitsCancelled: 0 }],

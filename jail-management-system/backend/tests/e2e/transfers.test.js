@@ -32,7 +32,7 @@ test("a jailer requests a transfer; it shows as pending with the prisoner's deta
   });
 
   const pending = await api().get("/api/transfer/unapproved-transfers").set(jailer.auth);
-  expect(pending.body.transfers).toHaveLength(1);
+  expect(pending.body.data).toHaveLength(1);
 });
 
 test.each([
@@ -68,7 +68,7 @@ test("a warden approves a transfer once; a jailer cannot", async () => {
   expect(again.status).toBe(409);
   expect(again.body.transfer.status).toBe("Approved");
 
-  expect((await api().get("/api/transfer/unapproved-transfers").set(jailer.auth)).body.transfers).toEqual([]);
+  expect((await api().get("/api/transfer/unapproved-transfers").set(jailer.auth)).body.data).toEqual([]);
 });
 
 test("after a decision, a new transfer can be requested; history keeps both, newest first", async () => {
@@ -77,10 +77,10 @@ test("after a decision, a new transfer can be requested; history keeps both, new
   expect((await request({ transferDate: dayFromToday(10) })).status).toBe(201);
 
   const history = await api().get(`/api/transfer/history/${prisoner._id}`).set(jailer.auth);
-  expect(history.body.transfers.map((t) => t.status)).toEqual(["Pending", "Rejected"]);
+  expect(history.body.data.map((t) => t.status)).toEqual(["Pending", "Rejected"]);
 
   const all = await api().get("/api/transfer/history").set(jailer.auth);
-  expect(all.body.transfers).toHaveLength(2);
+  expect(all.body.data).toHaveLength(2);
 });
 
 test("history of a malformed prisoner ID answers 400", async () => {

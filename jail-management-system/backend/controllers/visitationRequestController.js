@@ -7,7 +7,46 @@ const { ROLES } = require("../middleware/authMiddleware");
 const { inTransaction } = require("../services/transaction");
 const { logDeletion } = require("../services/auditLog");
 
-const { DECISIONS, MAX_DAYS_AHEAD, MAX_OPEN_REQUESTS, VisitTransitionError, startOfToday, startOfDay } = VisitationRequest;
+const { findPage, pagingOr400 } = require("../services/pagination");
+const { DECISIONS, MAX_DAYS_AHEAD, MAX_OPEN_REQUESTS, VisitTransitionError, startOfToday, startOfDay, VISIT_STATUSES } = VisitationRequest;
+
+// Reads ?status as a filter ({} for none): one status, or several separated
+// by commas ("Pending,Approved"). Answers 400 and returns null for anything else.
+const readStatusFilter = (req, res) => {
+  const { status } = req.query;
+  if (status === undefined) return {};
+  const statuses = typeof status === "string" ? status.split(",") : [];
+  if (statuses.length === 0 || !statuses.every((s) => VISIT_STATUSES.includes(s))) {
+    res.status(400).json({ message: `status must be one or more of: ${VISIT_STATUSES.join(", ")}, separated by commas.` });
+    return null;
+  }
+  return statuses.length === 1 ? { status: statuses[0] } : { status: { $in: statuses } };
+};
+
+// How many requests matching `filter` have each status, every status listed.
+const countByStatus = async (filter) => {
+  const rows = await VisitationRequest.aggregate([{ $match: filter }, { $group: { _id: "$status", count: { $sum: 1 } } }]);
+  const counts = Object.fromEntries(VISIT_STATUSES.map((status) => [status, 0]));
+  for (const { _id, count } of rows) if (_id in counts) counts[_id] = count;
+  return counts;
+};
+
+// Which visit days ?when names: "upcoming" (today on, soonest first), "past"
+// (before today, latest first), or none (all, most recently requested first).
+// Answers 400 and returns null for anything else.
+const WHEN = {
+  upcoming: () => ({ filter: { visitDate: { $gte: startOfToday() } }, sort: { visitDate: 1, _id: 1 } }),
+  past: () => ({ filter: { visitDate: { $lt: startOfToday() } }, sort: { visitDate: -1, _id: -1 } }),
+  all: () => ({ filter: {}, sort: { requestDate: -1, _id: -1 } }),
+};
+const readWhen = (req, res) => {
+  const when = req.query.when ?? "all";
+  if (!Object.hasOwn(WHEN, when)) {
+    res.status(400).json({ message: "when must be upcoming or past." });
+    return null;
+  }
+  return WHEN[when]();
+};
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -112,7 +151,9 @@ const createRequest = async (req, res) => {
   }
 };
 
-// Visitation history by visitor email.
+// GET /api/visitation-request/history/:visitorEmail?when&status&page&limit:
+// one visitor's requests, a page at a time ({ data, pagination }); `when` and
+// `status` narrow them (see WHEN and readStatusFilter).
 // Visitors may only see their own history; staff may look up anyone's.
 const getHistoryByVisitorEmail = async (req, res) => {
   // Emails are stored in lower case: A@x.com and a@x.com are one visitor.
@@ -125,6 +166,12 @@ const getHistoryByVisitorEmail = async (req, res) => {
   if (req.user.role === ROLES.VISITOR && String(req.user.email).toLowerCase() !== visitorEmail) {
     return res.status(403).json({ message: "You can only view your own visitation history." });
   }
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
+  const status = readStatusFilter(req, res);
+  if (!status) return;
+  const when = readWhen(req, res);
+  if (!when) return;
 
   try {
     const visitor = await Visitor.findOne({ email: visitorEmail });
@@ -132,11 +179,10 @@ const getHistoryByVisitorEmail = async (req, res) => {
       return res.status(404).json({ message: "Visitor not found." });
     }
 
-    const visitationHistory = await VisitationRequest.find({ visitorId: visitor._id })
-      .populate("prisonerId", "name crime")
-      .sort({ visitDate: -1 });
-
-    res.status(200).json(visitationHistory);
+    const filter = { visitorId: visitor._id, ...status, ...when.filter };
+    res.status(200).json(
+      await findPage(VisitationRequest, filter, paging, (query) => query.populate("prisonerId", "name crime").sort(when.sort))
+    );
   } catch (error) {
     res.status(500).json({ message: "An error occurred.", error: error.message });
   }
@@ -166,10 +212,15 @@ const sendDecisionError = (res, error, fallbackMessage) => {
   return res.status(500).json({ message: fallbackMessage, error: error.message });
 };
 
+// GET /api/visitation-request/requests?status&page&limit: every request,
+// latest visit day first.
 const getAllRequests = async (req, res) => {
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
+  const status = readStatusFilter(req, res);
+  if (!status) return;
   try {
-    const requests = await VisitationRequest.find();
-    res.status(200).json(requests);
+    res.status(200).json(await findPage(VisitationRequest, status, paging, (query) => query.sort({ visitDate: -1, _id: -1 })));
   } catch (error) {
     res.status(500).json({ message: "An error occurred.", error: error.message });
   }
@@ -252,12 +303,27 @@ const deleteRequest = async (req, res) => {
 // jailer's VisitationHandle page
 // ---------------------------------------------------------------------------
 
+// GET /api/visitation-requests?status&page&limit: the review queue. Pending
+// requests come soonest visit first (those need deciding first), the rest
+// latest visit first. Besides the page ({ data, pagination }) it answers
+// counts: how many requests have each status, for the page's tabs.
 const getAllRequestsWithDetails = async (req, res) => {
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
+  const status = readStatusFilter(req, res);
+  if (!status) return;
+  const direction = status.status === "Pending" ? 1 : -1; // one status only
   try {
-    const requests = await VisitationRequest.find()
-      .populate("visitorId", "name email contact")
-      .populate("prisonerId", "name age crime sentenceDuration cellNumber");
-    res.status(200).json(requests);
+    const [page, counts] = await Promise.all([
+      findPage(VisitationRequest, status, paging, (query) =>
+        query
+          .populate("visitorId", "name email contact")
+          .populate("prisonerId", "name age crime sentenceDuration cellNumber")
+          .sort({ visitDate: direction, _id: direction })
+      ),
+      countByStatus({}),
+    ]);
+    res.status(200).json({ ...page, counts });
   } catch (error) {
     res.status(500).json({ message: "Error retrieving All Visitation Request", error });
   }

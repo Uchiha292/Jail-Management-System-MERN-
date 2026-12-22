@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { getAuditLog, restoreDeletion } from '../../api/auditLog';
 import Alert from '../../components/Alert';
 import { useToast } from '../../components/Toasts';
-import { DownloadCsv, LoadingRows, PageHeader } from '../../components/ui';
+import { DownloadAllCsv, LoadingRows, PageHeader, Pager } from '../../components/ui';
 import { ROLE_LABEL } from '../../components/navigation';
+import { usePagedList } from '../../lib/usePagedList';
 
 // The kinds of record the server logs, as staff call them.
 const KINDS = {
@@ -47,23 +48,11 @@ const AuditLog = () => {
   const toast = useToast();
   const [entity, setEntity] = useState('');
   const [action, setAction] = useState('');
-  const [entries, setEntries] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const list = usePagedList(getAuditLog, { entity, action }, { limit: 25 });
+  const { items: entries, reload: load } = list;
+  const loading = list.loading && entries.length === 0;
   const [error, setError] = useState('');
   const [restoring, setRestoring] = useState(null); // entry id
-
-  const load = useCallback(() => {
-    setError('');
-    return getAuditLog({ entity, action })
-      .then((data) => setEntries(data.entries ?? []))
-      .catch(() => setError("Couldn't load the audit log. Refresh to try again."))
-      .finally(() => setLoading(false));
-  }, [entity, action]);
-
-  useEffect(() => {
-    setLoading(true);
-    load();
-  }, [load]);
 
   const restore = async (entry) => {
     setRestoring(entry._id);
@@ -82,10 +71,13 @@ const AuditLog = () => {
 
   return (
     <div className="ui-page">
-      <PageHeader title="Audit log" subtitle="Deletions, restores, jailer deactivations and transfer decisions: who did what and when, newest first. The latest 100 are shown.">
-        <DownloadCsv
+      <PageHeader title="Audit log" subtitle="Deletions, restores, jailer deactivations and transfer decisions: who did what and when, newest first.">
+        <DownloadAllCsv
           name="audit-log"
-          rows={entries}
+          label={entity || action ? 'Download these as CSV' : 'Download CSV'}
+          fetchPage={(paging) => getAuditLog({ entity, action, ...paging })}
+          disabled={!list.pagination?.total}
+          onError={setError}
           columns={[
             { label: 'When', value: (e) => new Date(e.at).toISOString() },
             { label: 'Action', value: (e) => ACTIONS[e.action] ?? e.action },
@@ -100,6 +92,7 @@ const AuditLog = () => {
       </PageHeader>
 
       <Alert tone="error" onDismiss={() => setError('')}>{error}</Alert>
+      {list.error && <Alert tone="error">Couldn&apos;t load the audit log. Refresh to try again.</Alert>}
 
       <section className="ui-card">
         <div className="ui-form-grid" style={{ maxWidth: 480 }}>
@@ -126,7 +119,7 @@ const AuditLog = () => {
         {loading ? (
           <LoadingRows />
         ) : entries.length === 0 ? (
-          !error && <p className="ui-empty">Nothing has been logged{entity || action ? ' that matches' : ' yet'}.</p>
+          !list.error && <p className="ui-empty">Nothing has been logged{entity || action ? ' that matches' : ' yet'}.</p>
         ) : (
           <div className="ui-table-wrap">
             <table className="ui-table">
@@ -169,6 +162,7 @@ const AuditLog = () => {
             </table>
           </div>
         )}
+        <Pager pagination={list.pagination} shown={entries.length} onPage={list.setPage} disabled={list.loading} />
       </section>
     </div>
   );

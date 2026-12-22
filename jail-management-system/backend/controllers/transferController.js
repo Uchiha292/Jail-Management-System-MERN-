@@ -4,6 +4,7 @@ const Prisoner = require("../models/Prisoner");
 const VisitationRequest = require("../models/VisitationRequest");
 const { inTransaction } = require("../services/transaction");
 const { logAction } = require("../services/auditLog");
+const { findPage, pagingOr400 } = require("../services/pagination");
 
 const { TransferTransitionError } = Transfer;
 
@@ -62,42 +63,42 @@ const createTransfer = async (req, res) => {
   }
 };
 
-// View transfer history of a prisoner
+// One page of transfers matching `filter`, latest transfer date first, each
+// with its prisoner's name, age and crime: { data, pagination }.
+const transferPage = (filter, paging) =>
+  findPage(Transfer, filter, paging, (query) =>
+    query.populate("prisoner", "name age crime").sort({ transferDate: -1, _id: -1 })
+  );
+
+// Reads ?status, or answers 400 and returns false.
+const readStatus = (req, res) => {
+  const { status } = req.query;
+  if (status === undefined) return {};
+  if (!Transfer.TRANSFER_STATUSES.includes(status)) {
+    res.status(400).json({ message: `status must be one of: ${Transfer.TRANSFER_STATUSES.join(", ")}.` });
+    return false;
+  }
+  return { status };
+};
+
+// GET /api/transfer/history/:prisonerId?status&page&limit: the transfers of
+// one prisoner, or with no prisoner every transfer.
 const getTransferHistory = async (req, res) => {
   const { prisonerId } = req.params;
 
   if (prisonerId && !isValidObjectId(prisonerId)) {
     return res.status(400).json({ message: "Invalid prisoner ID format." });
   }
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
+  const status = readStatus(req, res);
+  if (!status) return;
 
   try {
-    let transfers;
-    if (prisonerId) {
-      transfers = await Transfer.find({ prisoner: prisonerId })
-        .populate("prisoner", "name age crime")
-        .sort({ transferDate: -1 });
-    } else {
-      transfers = await Transfer.find()
-        .populate("prisoner", "name age crime")
-        .sort({ transferDate: -1 });
-    }
-
-    res.status(200).json({ transfers });
+    const filter = prisonerId ? { ...status, prisoner: prisonerId } : status;
+    res.status(200).json(await transferPage(filter, paging));
   } catch (error) {
-    res.status(500).json({ message: "Error fetching transfer history", error });
-  }
-};
-
-// Get Transfer History of every prisoner
-const getTransfers = async (req, res) => {
-  try {
-    const transfers = await Transfer.find()
-      .populate("prisoner", "name age crime")
-      .sort({ transferDate: -1 });
-
-    res.status(200).json({ transfers });
-  } catch (error) {
-    res.status(500).json({ message: "Error fetching transfer history", error });
+    res.status(500).json({ message: "Error fetching transfer history" });
   }
 };
 
@@ -153,24 +154,35 @@ const decideTransfer = (status, successMessage, errorMessage) => async (req, res
 const approveTransfer = decideTransfer("Approved", "Transfer approved", "Error approving transfer");
 const rejectTransfer = decideTransfer("Rejected", "Transfer rejected", "Error rejecting transfer");
 
-// Transfers waiting for a warden's decision
-const getUnapprovedTransfers = async (req, res) => {
+// GET /api/transfer/facilities: every facility name used in a transfer, from
+// or to, in alphabetical order, so staff can reuse the same spelling. At most 500.
+const getFacilities = async (req, res) => {
   try {
-    const transfers = await Transfer.find({ status: "Pending" })
-      .populate("prisoner", "name age crime")
-      .sort({ transferDate: -1 });
-
-    res.status(200).json({ transfers });
+    const [from, to] = await Promise.all([Transfer.distinct("fromFacility"), Transfer.distinct("toFacility")]);
+    const names = [...new Set([...from, ...to])].filter((name) => typeof name === "string" && name.trim());
+    res.status(200).json({ data: names.sort((x, y) => x.localeCompare(y)).slice(0, 500) });
   } catch (error) {
-    res.status(500).json({ message: "Error fetching unapproved transfers", error });
+    res.status(500).json({ message: "Error fetching facility names" });
+  }
+};
+
+// GET /api/transfer/unapproved-transfers?page&limit: transfers waiting for a
+// warden's decision.
+const getUnapprovedTransfers = async (req, res) => {
+  const paging = pagingOr400(req, res);
+  if (!paging) return;
+  try {
+    res.status(200).json(await transferPage({ status: "Pending" }, paging));
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching unapproved transfers" });
   }
 };
 
 module.exports = {
   createTransfer,
   getTransferHistory,
-  getTransfers,
   approveTransfer,
   rejectTransfer,
-  getUnapprovedTransfers
+  getUnapprovedTransfers,
+  getFacilities,
 };

@@ -1,7 +1,3 @@
-import { getCells } from '../../api/cells';
-import { getIncidents } from '../../api/incidents';
-import { getPrisoners } from '../../api/prisoners';
-import { getVisitReviewQueue } from '../../api/visitationRequests';
 import { DashboardHeader, StatGrid } from '../../components/Dashboard';
 import {
   CellsPanel,
@@ -14,18 +10,11 @@ import {
 } from '../../components/FacilityDashboard';
 import { getAuth } from '../../lib/auth';
 import { greeting } from '../../lib/dates';
-import { useDashboardData } from '../../lib/useDashboardData';
-
-const LOADERS = {
-  visits: getVisitReviewQueue,
-  cells: getCells,
-  prisoners: getPrisoners,
-  incidents: getIncidents,
-};
+import { useStaffDashboard } from '../../lib/useStaffDashboard';
 
 // The jailer's start page: what needs doing today, each figure linking to its page.
 const JailerHomePage = () => {
-  const dashboard = useDashboardData(LOADERS);
+  const dashboard = useStaffDashboard();
   const firstName = getAuth().user?.name?.split(' ')[0];
 
   return (

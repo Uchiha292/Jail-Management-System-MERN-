@@ -138,8 +138,9 @@ describe("managing jailers", () => {
     expect((await login("new@test.com", "a long password")).body.role).toBe("jailer");
 
     const list = await api().get("/api/jailer").set(auth);
-    expect(list.body).toHaveLength(1);
-    expect(list.body[0]).not.toHaveProperty("password");
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0]).not.toHaveProperty("password");
+    expect(list.body.counts).toEqual({ active: 1, deactivated: 0 });
   });
 
   test("refuses a duplicate email and a weak password", async () => {
@@ -358,7 +359,7 @@ describe("visitor sign-up", () => {
     const { account: visitor } = await createVisitor();
 
     const list = await api().get("/api/visitors").set(auth);
-    expect(list.body.map((v) => v.email)).toEqual([visitor.email]);
+    expect(list.body.data.map((v) => v.email)).toEqual([visitor.email]);
 
     expect((await api().get(`/api/visitors/${visitor._id}`).set(auth)).body.email).toBe(visitor.email);
     expect((await api().get("/api/visitors/not-an-id").set(auth)).status).toBe(400);

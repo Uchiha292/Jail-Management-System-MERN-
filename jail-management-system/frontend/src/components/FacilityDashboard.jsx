@@ -1,14 +1,14 @@
 // Facility figures and lists shared by the jailer and warden home pages.
-// Each piece takes the dashboard state from useDashboardData and the name of
-// the source it reads, so a failed source affects only its own cards.
+// Each piece takes the state from useStaffDashboard (lib/useStaffDashboard.js): the server's counts
+// (GET /api/dashboard) by part, and which parts failed to load, so a failed
+// part affects only its own cards.
 import { Badge, Panel, PanelRow, PanelState, StatCard } from './Dashboard';
-import { cellStats, incidentStats, unassignedPrisoners, visitStats } from '../lib/facilityStats';
 import { daysFromToday, formatDay, formatEventDay, relativeDay } from '../lib/dates';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export const VisitRequestsStat = ({ loading, data, failed }) => {
-  const s = visitStats(data.visits);
+  const s = data.visits ?? { pendingCount: 0, dueSoonCount: 0, overdueCount: 0 };
   const detail = s.pendingCount === 0
     ? 'All caught up'
     : [s.dueSoonCount && `${s.dueSoonCount} due within 2 days`, s.overdueCount && `${s.overdueCount} past their date`]
@@ -28,7 +28,7 @@ export const VisitRequestsStat = ({ loading, data, failed }) => {
 };
 
 export const OccupancyStat = ({ loading, data, failed }) => {
-  const s = cellStats(data.cells);
+  const s = data.cells ?? { percent: 0, occupied: 0, capacity: 0, fullCount: 0 };
   const level = s.percent >= 100 ? 'full' : s.percent >= 85 ? 'high' : '';
   return (
     <StatCard
@@ -36,7 +36,7 @@ export const OccupancyStat = ({ loading, data, failed }) => {
       value={`${s.percent}%`}
       detail={
         <>
-          {s.occupied} of {s.capacity} places · {plural(s.full.length, 'cell')} full
+          {s.occupied} of {s.capacity} places · {plural(s.fullCount, 'cell')} full
           <span className="meter" aria-hidden="true">
             <span className={`meter-fill${level ? ` meter-fill--${level}` : ''}`} style={{ width: `${Math.min(s.percent, 100)}%` }} />
           </span>
@@ -51,11 +51,11 @@ export const OccupancyStat = ({ loading, data, failed }) => {
 };
 
 export const PrisonersStat = ({ loading, data, failed }) => {
-  const unassigned = unassignedPrisoners(data.prisoners).length;
+  const unassigned = data.prisoners?.unassignedCount ?? 0;
   return (
     <StatCard
       label="Prisoners"
-      value={data.prisoners?.length ?? 0}
+      value={data.prisoners?.total ?? 0}
       detail={unassigned ? `${unassigned} without a cell` : 'All assigned to cells'}
       to="/prisoner-manager"
       tone={unassigned ? 'attention' : 'default'}
@@ -66,7 +66,7 @@ export const PrisonersStat = ({ loading, data, failed }) => {
 };
 
 export const IncidentsStat = ({ loading, data, failed }) => {
-  const s = incidentStats(data.incidents);
+  const s = data.incidents ?? { weekCount: 0, weekHighCount: 0 };
   return (
     <StatCard
       label="Incidents in the last 7 days"
@@ -88,12 +88,12 @@ const VisitWhen = ({ date }) => {
 };
 
 export const VisitRequestsPanel = ({ loading, data, failed }) => {
-  const { pending } = visitStats(data.visits);
+  const pending = data.visits?.pending ?? [];
   return (
     <Panel title="Visit requests to review" linkTo="/visitation-handle" linkLabel="Review all">
       <PanelState loading={loading} failed={failed.visits} empty={pending.length === 0 && 'No requests waiting. Nice work.'}>
         <ul>
-          {pending.slice(0, 5).map((r) => (
+          {pending.map((r) => (
             <PanelRow
               key={r._id}
               to="/visitation-handle"
@@ -109,12 +109,12 @@ export const VisitRequestsPanel = ({ loading, data, failed }) => {
 };
 
 export const IncidentsPanel = ({ loading, data, failed }) => {
-  const { recent } = incidentStats(data.incidents);
+  const recent = data.incidents?.recent ?? [];
   return (
     <Panel title="Recent incidents" linkTo="/incident-reports">
       <PanelState loading={loading} failed={failed.incidents} empty={recent.length === 0 && 'No incidents recorded.'}>
         <ul>
-          {recent.slice(0, 5).map((i) => (
+          {recent.map((i) => (
             <PanelRow
               key={i._id}
               to="/incident-reports"
@@ -132,8 +132,8 @@ export const IncidentsPanel = ({ loading, data, failed }) => {
 // Cells with no free place, and prisoners not in any cell: the two things a
 // jailer acts on in Cell Management.
 export const CellsPanel = ({ loading, data, failed }) => {
-  const { full } = cellStats(data.cells);
-  const unassigned = unassignedPrisoners(data.prisoners);
+  const full = data.cells?.full ?? [];
+  const unassigned = data.prisoners?.unassigned ?? [];
   const nothing = full.length === 0 && unassigned.length === 0;
   return (
     <Panel title="Cells needing attention" linkTo="/cell-manager" linkLabel="Manage cells">
@@ -143,15 +143,15 @@ export const CellsPanel = ({ loading, data, failed }) => {
         empty={nothing && 'Every prisoner has a cell, and no cell is full.'}
       >
         <ul>
-          {unassigned.slice(0, 3).map((p) => (
+          {unassigned.map((p) => (
             <PanelRow key={p._id} to="/cell-manager" title={p.name} meta="Not assigned to a cell" aside={<Badge tone="attention">No cell</Badge>} />
           ))}
-          {full.slice(0, 3).map((c) => (
+          {full.map((c) => (
             <PanelRow
               key={c._id}
               to="/cell-manager"
               title={`Cell ${c.cellNo}`}
-              meta={`${c.prisoners?.length ?? 0} of ${c.capacity} places used`}
+              meta={`${c.prisonerCount} of ${c.capacity} places used`}
               aside={<Badge>Full</Badge>}
             />
           ))}

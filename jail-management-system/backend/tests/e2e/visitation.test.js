@@ -53,9 +53,10 @@ describe("visit history", () => {
     const res = await api().get(`/api/visitation-request/history/${visitor.account.email}`).set(visitor.auth);
 
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(2);
-    expect(res.body[0].visitDate > res.body[1].visitDate).toBe(true);
-    expect(res.body[0].prisonerId).toMatchObject({ name: "John Doe", crime: "Theft" });
+    expect(res.body.data).toHaveLength(2);
+    expect(res.body.data[0].visitDate > res.body.data[1].visitDate).toBe(true);
+    expect(res.body.data[0].prisonerId).toMatchObject({ name: "John Doe", crime: "Theft" });
+    expect(res.body.pagination).toMatchObject({ total: 2, totalPages: 1 });
   });
 
   test("a visitor cannot see someone else's history; staff can", async () => {
@@ -64,7 +65,7 @@ describe("visit history", () => {
     const path = `/api/visitation-request/history/${other.account.email}`;
 
     expect((await api().get(path).set(visitor.auth)).status).toBe(403);
-    expect((await api().get(path).set(jailer.auth)).body).toHaveLength(1);
+    expect((await api().get(path).set(jailer.auth)).body.data).toHaveLength(1);
     expect((await api().get("/api/visitation-request/history/nobody@test.com").set(jailer.auth)).status).toBe(404);
   });
 });
@@ -73,10 +74,11 @@ describe("staff review", () => {
   test("the queue shows the visitor's and the prisoner's details", async () => {
     await book();
     const res = await api().get("/api/visitation-requests").set(jailer.auth);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0].visitorId).toMatchObject({ name: visitor.account.name, email: visitor.account.email });
-    expect(res.body[0].prisonerId).toMatchObject({ name: "John Doe", cellNumber: "A1" });
-    expect(res.body[0].visitorId).not.toHaveProperty("password");
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].visitorId).toMatchObject({ name: visitor.account.name, email: visitor.account.email });
+    expect(res.body.data[0].prisonerId).toMatchObject({ name: "John Doe", cellNumber: "A1" });
+    expect(res.body.data[0].visitorId).not.toHaveProperty("password");
+    expect(res.body.counts).toEqual({ Pending: 1, Approved: 0, Denied: 0, Cancelled: 0 });
   });
 
   test("a request is approved once and cannot then be denied", async () => {
@@ -124,7 +126,7 @@ describe("staff review", () => {
     const id = (await book()).body.request._id;
     const base = `/api/visitation-request/requests`;
 
-    expect((await api().get(base).set(jailer.auth)).body).toHaveLength(1);
+    expect((await api().get(base).set(jailer.auth)).body.data).toHaveLength(1);
     expect((await api().get(`${base}/${id}`).set(jailer.auth)).body.status).toBe("Pending");
 
     expect((await api().put(`${base}/${id}`).set(jailer.auth).send({ status: "Maybe" })).status).toBe(400);
@@ -180,7 +182,7 @@ describe("history by email", () => {
     await book();
     const res = await api().get(`/api/visitation-request/history/${visitor.account.email.toUpperCase()}`).set(visitor.auth);
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
+    expect(res.body.data).toHaveLength(1);
   });
 });
 

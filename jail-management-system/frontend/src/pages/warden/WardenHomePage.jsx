@@ -1,9 +1,3 @@
-import { getCells } from '../../api/cells';
-import { getIncidents } from '../../api/incidents';
-import { getJailers } from '../../api/jailers';
-import { getPrisoners } from '../../api/prisoners';
-import { getPendingTransfers } from '../../api/transfers';
-import { getVisitReviewQueue } from '../../api/visitationRequests';
 import { Badge, DashboardHeader, Panel, PanelRow, PanelState, StatCard, StatGrid } from '../../components/Dashboard';
 import {
   IncidentsPanel,
@@ -14,27 +8,19 @@ import {
 } from '../../components/FacilityDashboard';
 import { getAuth } from '../../lib/auth';
 import { formatDay, greeting, relativeDay } from '../../lib/dates';
-import { useDashboardData } from '../../lib/useDashboardData';
-
-const LOADERS = {
-  transfers: () => getPendingTransfers().then((data) => data.transfers ?? []),
-  jailers: getJailers,
-  visits: getVisitReviewQueue,
-  cells: getCells,
-  prisoners: getPrisoners,
-  incidents: getIncidents,
-};
+import { useStaffDashboard } from '../../lib/useStaffDashboard';
 
 // The warden's start page: decisions waiting on the warden first (transfers),
 // then the state of the facility.
 const WardenHomePage = () => {
-  const dashboard = useDashboardData(LOADERS);
+  const dashboard = useStaffDashboard();
   const { loading, data, failed } = dashboard;
   const firstName = getAuth().user?.name?.split(' ')[0];
 
-  const transfers = data.transfers ?? [];
-  const jailers = data.jailers ?? [];
-  const activeJailers = jailers.filter((j) => j.isActive !== false).length;
+  const transferCount = data.transfers?.pendingCount ?? 0;
+  const transfers = data.transfers?.pending ?? [];
+  const jailerCount = data.jailers?.total ?? 0;
+  const activeJailers = data.jailers?.active ?? 0;
 
   return (
     <div className="dashboard">
@@ -46,10 +32,10 @@ const WardenHomePage = () => {
       <StatGrid>
         <StatCard
           label="Transfers to decide"
-          value={transfers.length}
-          detail={transfers.length ? 'Waiting for your approval' : 'All caught up'}
+          value={transferCount}
+          detail={transferCount ? 'Waiting for your approval' : 'All caught up'}
           to="/warden/manage-transfers/pending"
-          tone={transfers.length ? 'attention' : 'good'}
+          tone={transferCount ? 'attention' : 'good'}
           loading={loading}
           failed={failed.transfers}
         />
@@ -59,7 +45,7 @@ const WardenHomePage = () => {
         <StatCard
           label="Active jailers"
           value={activeJailers}
-          detail={jailers.length > activeJailers ? `${jailers.length - activeJailers} deactivated` : 'All accounts active'}
+          detail={jailerCount > activeJailers ? `${jailerCount - activeJailers} deactivated` : 'All accounts active'}
           to="/warden/manage-jailers"
           loading={loading}
           failed={failed.jailers}
@@ -70,7 +56,7 @@ const WardenHomePage = () => {
         <Panel title="Transfers to decide" linkTo="/warden/manage-transfers/pending" linkLabel="Decide all">
           <PanelState loading={loading} failed={failed.transfers} empty={transfers.length === 0 && 'No transfers waiting for a decision.'}>
             <ul>
-              {transfers.slice(0, 5).map((t) => (
+              {transfers.map((t) => (
                 <PanelRow
                   key={t._id}
                   to="/warden/manage-transfers/pending"

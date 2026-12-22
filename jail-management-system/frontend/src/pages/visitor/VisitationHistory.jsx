@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getVisitHistory } from '../../api/visitationRequests';
 import Alert from '../../components/Alert';
-import { Badge, LoadingRows, PageHeader } from '../../components/ui';
+import { Badge, LoadingRows, PageHeader, Pager } from '../../components/ui';
 import { getAuth } from '../../lib/auth';
-import { daysFromToday, formatDay, relativeDay } from '../../lib/dates';
+import { formatDay, relativeDay } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
 
 const STATUS_NOTE = {
   Pending: 'Waiting for staff to review',
@@ -42,26 +42,20 @@ const VisitTable = ({ visits, upcoming }) => (
   </div>
 );
 
-// The visitor's own requests: upcoming ones (soonest first), then past ones.
+// The visitor's own requests: upcoming ones (soonest first), then past ones
+// (latest first), each a page at a time. The server splits them by the UTC
+// calendar visits are booked by.
 const VisitationHistory = () => {
   const visitorEmail = getAuth().user?.email;
-  const [visits, setVisits] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const historyPage = (when) => (paging) => getVisitHistory(visitorEmail, { when, ...paging });
+  const upcomingList = usePagedList(historyPage('upcoming'), { visitorEmail, when: 'upcoming' });
+  const pastList = usePagedList(historyPage('past'), { visitorEmail, when: 'past' });
+  const upcoming = upcomingList.items;
+  const past = pastList.items;
 
-  useEffect(() => {
-    getVisitHistory(visitorEmail)
-      .then(setVisits)
-      .catch((err) => setError(err.response?.data?.message || "Couldn't load your visits. Refresh to try again."))
-      .finally(() => setLoading(false));
-  }, [visitorEmail]);
-
-  const upcoming = visits
-    .filter((v) => daysFromToday(v.visitDate) >= 0)
-    .sort((a, b) => new Date(a.visitDate) - new Date(b.visitDate));
-  const past = visits
-    .filter((v) => daysFromToday(v.visitDate) < 0)
-    .sort((a, b) => new Date(b.visitDate) - new Date(a.visitDate));
+  const loading = !upcomingList.pagination && !pastList.pagination && !upcomingList.error && !pastList.error;
+  const error = upcomingList.error || pastList.error ? "Couldn't load your visits. Refresh to try again." : '';
+  const none = upcomingList.pagination?.total === 0 && pastList.pagination?.total === 0;
 
   return (
     <div className="ui-page">
@@ -73,7 +67,7 @@ const VisitationHistory = () => {
         <div className="ui-card"><LoadingRows /></div>
       ) : error ? (
         <Alert tone="error">{error}</Alert>
-      ) : visits.length === 0 ? (
+      ) : none ? (
         <div className="ui-card ui-done">
           <h2 className="ui-card-title">No visits yet</h2>
           <p className="ui-page-subtitle">Request a visit and it will show up here with its status.</p>
@@ -86,11 +80,13 @@ const VisitationHistory = () => {
           <section className="ui-card">
             <h2 className="ui-card-title">Upcoming</h2>
             {upcoming.length ? <VisitTable visits={upcoming} upcoming /> : <p className="ui-empty">No upcoming visits.</p>}
+            <Pager pagination={upcomingList.pagination} shown={upcoming.length} onPage={upcomingList.setPage} disabled={upcomingList.loading} />
           </section>
           {past.length > 0 && (
             <section className="ui-card">
               <h2 className="ui-card-title">Past</h2>
               <VisitTable visits={past} />
+              <Pager pagination={pastList.pagination} shown={past.length} onPage={pastList.setPage} disabled={pastList.loading} />
             </section>
           )}
         </>
