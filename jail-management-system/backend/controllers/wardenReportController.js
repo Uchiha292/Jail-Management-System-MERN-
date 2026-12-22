@@ -6,7 +6,8 @@ const getIncidentFrequency = async (req, res) => {
   try {
     const prisonerIncidents = await Incident.aggregate([
       { $group: { _id: "$prisoner", count: { $sum: 1 } } },
-      { $lookup: { from: "prisoners", localField: "_id", foreignField: "_id", as: "prisonerDetails" } },
+      // Deleted prisoners are left out (services/softDelete.js)
+      { $lookup: { from: "prisoners", localField: "_id", foreignField: "_id", pipeline: [{ $match: { deletedAt: null } }], as: "prisonerDetails" } },
       { $unwind: "$prisonerDetails" },
       {
         $project: {

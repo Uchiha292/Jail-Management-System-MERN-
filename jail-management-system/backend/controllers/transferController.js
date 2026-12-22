@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const Prisoner = require("../models/Prisoner");
 const VisitationRequest = require("../models/VisitationRequest");
 const { inTransaction } = require("../services/transaction");
+const { logAction } = require("../services/auditLog");
 
 const { TransferTransitionError } = Transfer;
 
@@ -123,13 +124,22 @@ const decideTransfer = (status, successMessage, errorMessage) => async (req, res
       transfer = await Transfer.decide(transferId, status);
       visitsDenied = 0;
       visitsCancelled = 0;
-      if (status !== "Approved") return;
+      if (status === "Approved") {
+        const fromTransferDay = { prisonerId: transfer.prisoner, visitDate: { $gte: VisitationRequest.startOfDay(transfer.transferDate) } };
+        const denied = await VisitationRequest.updateMany({ ...fromTransferDay, status: "Pending" }, { status: "Denied" });
+        const cancelled = await VisitationRequest.updateMany({ ...fromTransferDay, status: "Approved" }, { status: "Cancelled" });
+        visitsDenied = denied.modifiedCount;
+        visitsCancelled = cancelled.modifiedCount;
+      }
 
-      const fromTransferDay = { prisonerId: transfer.prisoner, visitDate: { $gte: VisitationRequest.startOfDay(transfer.transferDate) } };
-      const denied = await VisitationRequest.updateMany({ ...fromTransferDay, status: "Pending" }, { status: "Denied" });
-      const cancelled = await VisitationRequest.updateMany({ ...fromTransferDay, status: "Approved" }, { status: "Cancelled" });
-      visitsDenied = denied.modifiedCount;
-      visitsCancelled = cancelled.modifiedCount;
+      const prisoner = await Prisoner.findById(transfer.prisoner).select("name");
+      await logAction(req, {
+        action: status === "Approved" ? "approve" : "reject",
+        entity: "Transfer",
+        record: transfer,
+        label: `${prisoner?.name ?? "Deleted prisoner"}: ${transfer.fromFacility} to ${transfer.toFacility}`,
+        details: status === "Approved" ? { visitsDenied, visitsCancelled } : undefined,
+      });
     });
     res.status(200).json({ message: successMessage, transfer, visitsDenied, visitsCancelled });
   } catch (error) {

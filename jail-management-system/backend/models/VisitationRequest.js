@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { softDelete } = require('../services/softDelete');
 
 const VISIT_STATUSES = ['Pending', 'Approved', 'Denied', 'Cancelled'];
 
@@ -32,11 +33,15 @@ const VisitationRequestSchema = new mongoose.Schema({
 
 // A visitor may have one Pending request per prisoner and day, enforced by
 // the database so two requests sent at once cannot both get in. (An Approved
-// one for the same day is checked by createRequest.)
+// one for the same day is checked by createRequest.) A deleted request does
+// not count: deletedAt is part of the key, and is null on every live one.
 VisitationRequestSchema.index(
-  { visitorId: 1, prisonerId: 1, visitDate: 1 },
+  { visitorId: 1, prisonerId: 1, visitDate: 1, deletedAt: 1 },
   { unique: true, partialFilterExpression: { status: 'Pending' } }
 );
+
+// Deleted requests stay, hidden, until a warden restores them (services/softDelete.js)
+VisitationRequestSchema.plugin(softDelete);
 
 // Start of today (UTC). Visit dates come from a date picker as midnight UTC,
 // so a visit dated today is not "in the past" until tomorrow.

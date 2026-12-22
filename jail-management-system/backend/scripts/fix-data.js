@@ -3,7 +3,7 @@
 //   npm run fix:data            # dry run: only reports what it would change
 //   npm run fix:data -- --apply # makes the changes
 //
-// It does three things:
+// It does these things:
 //   1. Lowercases visitor, jailer and warden emails (logins now look up the
 //      lowercased address, so a stored "A@x.com" could no longer sign in).
 //   2. Makes each prisoner's cellNumber match the cell whose list holds them
@@ -22,6 +22,10 @@
 //      sets the admission day to the day the record was created where none is
 //      recorded, and works out the release date. A sentence it cannot read is
 //      reported; set it from the Prisoners page.
+//   9. Drops the old unique indexes on cell numbers and on a visitor's
+//      pending request per prisoner and day. Their replacements also hold
+//      deletedAt, so a deleted cell or request no longer blocks a new one;
+//      the server builds them when it starts.
 //
 // Anything it cannot decide on its own (two accounts that differ only by case,
 // a prisoner listed in two cells, an unknown status, two pending transfers for
@@ -163,6 +167,23 @@ const dropWardenNameIndex = async () => {
   }
 };
 
+// Indexes replaced by ones that also hold deletedAt (soft delete).
+const dropPreSoftDeleteIndexes = async () => {
+  const old = [
+    [Cell, "cellNo"],
+    [VisitationRequest, "visitorId,prisonerId,visitDate"],
+  ];
+  for (const [Model, key] of old) {
+    const indexes = await Model.collection.indexes();
+    const index = indexes.find((i) => i.unique && Object.keys(i.key).join() === key);
+    if (index) {
+      await change(`${Model.collection.name}: drop the unique index "${index.name}" (replaced by one that ignores deleted records)`, () =>
+        Model.collection.dropIndex(index.name)
+      );
+    }
+  }
+};
+
 const fixCellNumbers = async () => {
   const cells = await Cell.find({}, { cellNo: 1 }).lean();
   const byNormal = new Map();
@@ -240,6 +261,7 @@ const fixSentences = async () => {
   await checkVisitStatuses();
   await fixTransfers();
   await dropWardenNameIndex();
+  await dropPreSoftDeleteIndexes();
   await fixCellNumbers();
   await checkWholeNumbers();
   await checkDuplicateVisits();

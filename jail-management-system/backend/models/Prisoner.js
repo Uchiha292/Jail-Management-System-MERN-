@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { softDelete } = require("../services/softDelete");
 const { parseSentence, formatSentence, addMonths } = require("../services/sentence");
 
 // Midnight UTC of the day `date` falls on: admission and release are calendar days.
@@ -79,6 +80,9 @@ prisonerSchema.pre("validate", function () {
       ? addMonths(this.admittedOn, this.sentenceMonths)
       : undefined;
 });
+
+// Deleted prisoners stay, hidden, until a warden restores them (services/softDelete.js)
+prisonerSchema.plugin(softDelete);
 
 module.exports = mongoose.model("Prisoner", prisonerSchema);
 module.exports.startOfDay = startOfDay;

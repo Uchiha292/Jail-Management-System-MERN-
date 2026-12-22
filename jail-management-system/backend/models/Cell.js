@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { softDelete } = require('../services/softDelete');
 
 const cellSchema = new mongoose.Schema({
   // Stored trimmed and in capital letters, so " a-1" and "A-1" are one cell.
@@ -6,7 +7,6 @@ const cellSchema = new mongoose.Schema({
   cellNo: {
     type: String,
     required: true,
-    unique: true,
     trim: true,
     uppercase: true,
   },
@@ -23,6 +23,13 @@ const cellSchema = new mongoose.Schema({
     },
   ],
 });
+
+// Deleted cells stay, hidden, until a warden restores them (services/softDelete.js)
+cellSchema.plugin(softDelete);
+
+// No two live cells share a number. A deleted cell keeps its number without
+// blocking it: deletedAt is part of the key, and is null on every live cell.
+cellSchema.index({ cellNo: 1, deletedAt: 1 }, { unique: true });
 
 const Cell = mongoose.model('Cell', cellSchema);
 module.exports = Cell;

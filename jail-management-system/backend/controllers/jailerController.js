@@ -1,5 +1,7 @@
 const bcrypt = require('bcryptjs');
 const Jailer = require("../models/Jailer");
+const { inTransaction } = require("../services/transaction");
+const { logAction } = require("../services/auditLog");
 const { passwordProblem } = require("../services/passwordRules");
 const { readEmail, isValidObjectId } = require("../services/validation");
 
@@ -90,7 +92,20 @@ const setActive = (isActive) => async (req, res) => {
     // Changes only a jailer whose status differs, so two clicks cannot both count.
     // (A jailer saved without the field counts as active, as the schema's default says.)
     const currently = isActive ? false : { $ne: false };
-    const jailer = await Jailer.findOneAndUpdate({ _id: id, isActive: currently }, change, { new: true });
+    // The change and its audit log entry are one transaction.
+    const jailer = await inTransaction(async () => {
+      const changed = await Jailer.findOneAndUpdate({ _id: id, isActive: currently }, change, { new: true });
+      if (changed) {
+        await logAction(req, {
+          action: isActive ? "reactivate" : "deactivate",
+          entity: "Jailer",
+          // Who they are, never their password or reset token
+          record: { _id: changed._id, name: changed.name, email: changed.email, isActive: changed.isActive },
+          label: changed.name,
+        });
+      }
+      return changed;
+    });
     if (!jailer) {
       if (!(await Jailer.exists({ _id: id }))) {
         return res.status(404).json({ message: "Jailer not found" });

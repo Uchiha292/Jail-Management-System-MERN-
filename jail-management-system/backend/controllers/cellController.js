@@ -86,7 +86,7 @@ const deleteCell = async (req, res) => {
     // Only an empty cell can go; otherwise its prisoners would point at a
     // cell that no longer exists.
     const deletedCell = await inTransaction(async () => {
-      const cell = await Cell.findOneAndDelete({ _id: req.params.id, prisoners: { $size: 0 } });
+      const cell = await Cell.findOneAndUpdate({ _id: req.params.id, prisoners: { $size: 0 } }, { deletedAt: new Date() }, { returnDocument: "after" });
       if (cell) await logDeletion(req, "Cell", cell, `Cell ${cell.cellNo}`);
       return cell;
     });

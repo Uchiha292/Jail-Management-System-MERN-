@@ -183,7 +183,7 @@ const PrisonerManager = () => {
       prisoners: current.prisoners.filter((p) => p._id !== prisoner._id),
     }));
     toast.later({
-      message: `Deleted ${prisoner.name}'s record.`,
+      message: `Deleted ${prisoner.name}'s record. You can restore it from the Audit log.`,
       run: async () => {
         await deletePrisoner(prisoner._id);
         load(); // brings the next prisoner up from the following page

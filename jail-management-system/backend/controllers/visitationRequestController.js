@@ -229,7 +229,7 @@ const deleteRequest = async (req, res) => {
 
   try {
     const deletedRequest = await inTransaction(async () => {
-      const request = await VisitationRequest.findByIdAndDelete(id);
+      const request = await VisitationRequest.findOneAndUpdate({ _id: id }, { deletedAt: new Date() }, { returnDocument: "after" });
       if (request) await logDeletion(req, "VisitationRequest", request, `Visit on ${dayText(request.visitDate)}`);
       return request;
     });

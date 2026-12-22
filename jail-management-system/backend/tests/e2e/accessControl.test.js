@@ -51,6 +51,7 @@ const ROUTES = [
   ["put", `/api/visitation-request/requests/${ID}`, STAFF],
   ["delete", `/api/visitation-request/requests/${ID}`, W],
   ["get", "/api/audit-log", W],
+  ["post", `/api/audit-log/${ID}/restore`, W],
   ["get", "/api/visitation-requests", STAFF],
   ["put", "/api/visitation-requests/approve", STAFF],
   ["put", "/api/visitation-requests/deny", STAFF],

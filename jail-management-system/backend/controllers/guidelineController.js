@@ -89,7 +89,7 @@ const deleteGuideline = async (req, res) => {
     const { id } = req.params;
 
     const deletedGuideline = await inTransaction(async () => {
-      const guideline = await Guideline.findByIdAndDelete(id);
+      const guideline = await Guideline.findOneAndUpdate({ _id: id }, { deletedAt: new Date() }, { returnDocument: "after" });
       if (guideline) await logDeletion(req, "Guideline", guideline, guideline.title);
       return guideline;
     });
