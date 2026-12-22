@@ -151,3 +151,19 @@ describe("visit requests", () => {
     expect(res.status).toBe(201);
   });
 });
+
+describe("email confirmation links", () => {
+  test("3 new links to one email per hour, whoever asks", async () => {
+    const send = (from) => post("/api/visitors/resend-verification", { email: "someone@test.com" }, from);
+    const statuses = await repeat(3, (i) => send(`198.51.100.${10 + i}`));
+    expect(statuses).toEqual([200, 200, 200]);
+    const blocked = await send("198.51.100.50");
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.message).toMatch(/^We've already sent several links to this address\./);
+  });
+
+  test("10 links tried from one address in 15 minutes", async () => {
+    const statuses = await repeat(11, () => post("/api/visitors/verify-email", { token: "f".repeat(64) }, "198.51.100.60"));
+    expect(statuses).toEqual([...Array(10).fill(400), 429]);
+  });
+});

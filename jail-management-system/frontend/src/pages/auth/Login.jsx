@@ -4,6 +4,7 @@ import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { login } from '../../api/auth';
 import { googleSignIn } from '../../api/visitors';
 import Alert from '../../components/Alert';
+import ResendVerification from '../../components/ResendVerification';
 import AuthLayout from '../../components/AuthLayout';
 import { Field } from '../../components/ui';
 import { getAuth, HOME_BY_ROLE, setAuth } from '../../lib/auth';
@@ -27,6 +28,8 @@ const Login = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [submitting, setSubmitting] = useState(false);
   const [roles, setRoles] = useState(null); // set when the server asks which account to use
+  // Set when the visitor account has not confirmed its email: offers a new link.
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
   // Set when lib/auth.js logged the user out, to say why.
   const [errorMessage, setErrorMessage] = useState(
     {
@@ -50,6 +53,7 @@ const Login = () => {
 
   const submit = async (role) => {
     setErrorMessage('');
+    setUnconfirmedEmail('');
     setSubmitting(true);
     try {
       finish(await login({ ...formData, role }));
@@ -57,6 +61,9 @@ const Login = () => {
       const data = error.response?.data;
       if (error.response?.status === 409 && data?.code === 'CHOOSE_ROLE') {
         setRoles(data.roles);
+      } else if (data?.code === 'EMAIL_NOT_VERIFIED') {
+        setErrorMessage(data.message);
+        setUnconfirmedEmail(data.email);
       } else {
         setErrorMessage(data?.message || "Couldn't reach the server. Check your connection and try again.");
       }
@@ -70,16 +77,21 @@ const Login = () => {
   };
 
   // Google signs in existing visitor accounts. A Google email with no account
-  // goes to registration with the name and email filled in.
+  // goes to registration with the name and email filled in; the credential
+  // goes along too, so the new account's email counts as confirmed.
   const handleGoogle = async ({ credential }) => {
     setErrorMessage('');
+    setUnconfirmedEmail('');
     try {
       const data = await googleSignIn(credential);
       finish({ token: data.token, role: 'visitor', user: data.visitor });
     } catch (error) {
       const data = error.response?.data;
       if (error.response?.status === 404 && data?.email) {
-        navigate('/register/visitor', { state: { google: { email: data.email, name: data.name } } });
+        navigate('/register/visitor', { state: { google: { email: data.email, name: data.name, credential } } });
+      } else if (data?.code === 'EMAIL_NOT_VERIFIED') {
+        setErrorMessage(data.message);
+        setUnconfirmedEmail(data.email);
       } else {
         setErrorMessage(data?.message || 'Google sign-in failed. Please try again.');
       }
@@ -116,6 +128,7 @@ const Login = () => {
       footer={<>New visitor? <Link to="/register/visitor">Create an account</Link></>}
     >
       <Alert tone="error">{errorMessage}</Alert>
+      {unconfirmedEmail && <ResendVerification key={unconfirmedEmail} email={unconfirmedEmail} />}
 
       {GOOGLE_CLIENT_ID && (
         <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>

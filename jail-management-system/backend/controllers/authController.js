@@ -14,6 +14,7 @@ const Jailer = require("../models/Jailer");
 const Visitor = require("../models/Visitor");
 const { signToken, ROLES } = require("../middleware/authMiddleware");
 const { sendMail } = require("../services/mailer");
+const { frontendUrl } = require("../services/frontendUrl");
 const { passwordProblem } = require("../services/passwordRules");
 
 // Checked in this order; the order is also how roles are listed to the user.
@@ -77,9 +78,19 @@ const loginAmong = (types) => async (req, res) => {
       return res.status(401).json({ message: WRONG_LOGIN });
     }
 
-    // A deactivated jailer keeps the account but cannot log in with it.
-    const usable = matches.filter((m) => !(m.role === ROLES.JAILER && !m.account.isActive));
+    // A deactivated jailer keeps the account but cannot log in with it, and
+    // nor can a visitor who has not confirmed their email yet.
+    const deactivated = (m) => m.role === ROLES.JAILER && !m.account.isActive;
+    const unconfirmed = (m) => m.role === ROLES.VISITOR && m.account.emailVerified === false;
+    const usable = matches.filter((m) => !deactivated(m) && !unconfirmed(m));
     if (usable.length === 0) {
+      if (matches.some(unconfirmed)) {
+        return res.status(403).json({
+          message: "Confirm your email first: open the link we sent when you signed up. You can ask for a new one.",
+          code: "EMAIL_NOT_VERIFIED",
+          email,
+        });
+      }
       return res.status(403).json({
         message: "Your account has been deactivated. Contact a warden.",
         code: "ACCOUNT_DEACTIVATED",
@@ -114,10 +125,6 @@ const login = loginAmong(ACCOUNT_TYPES);
 const loginAs = (role) => loginAmong(ACCOUNT_TYPES.filter((t) => t.role === role));
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
-
-// Where reset links point: FRONTEND_URL, else the first CORS origin.
-const frontendUrl = () =>
-  (process.env.FRONTEND_URL || (process.env.CORS_ORIGIN || "http://localhost:5173").split(",")[0]).trim().replace(/\/$/, "");
 
 // Which accounts may reset their password: not a deactivated jailer (a
 // warden reactivates them first).
