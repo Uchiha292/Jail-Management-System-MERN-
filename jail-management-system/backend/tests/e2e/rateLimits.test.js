@@ -59,6 +59,10 @@ describe("login", () => {
     expect((await post("/api/auth/login", { email: target.email, password: PASSWORD }, "198.51.100.4")).status).toBe(200);
   });
 
+  // 51 logins one after another, each with a full bcrypt check (an unknown
+  // email is checked against a dummy hash, so it takes as long as a wrong
+  // password): over 4 s here, more on a slow CI runner. Jest's default of
+  // 5 s is too tight.
   test("allows 50 attempts of any kind from one address, across the login endpoints", async () => {
     const from = "203.0.113.5";
     const paths = ["/api/auth/login", "/api/warden/login", "/api/jailer/login", "/api/visitors/login"];
@@ -70,7 +74,7 @@ describe("login", () => {
     const blocked = await post("/api/auth/login", { email: "user50@test.com", password: "x" }, from);
     expect(blocked.status).toBe(429);
     expect(blocked.body.message).toMatch(/from your network/);
-  });
+  }, 30000);
 });
 
 describe("password reset", () => {
