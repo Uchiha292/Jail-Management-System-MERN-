@@ -4,6 +4,7 @@
 const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
+const helmet = require("helmet");
 const visitorRoutes = require("./routes/visitorRoutes");
 const visitationRequestRoutes = require("./routes/visitationRequestRoutes");
 const guidelineRoutes = require("./routes/guidelineRoutes");
@@ -18,6 +19,7 @@ const visitationReviewRoutes = require("./routes/visitationReviewRoutes");
 const auditLogRoutes = require("./routes/auditLogRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const authRoutes = require("./routes/authRoutes");
+const { serverError } = require("./services/serverError");
 
 const app = express();
 
@@ -44,7 +46,13 @@ app.use(
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   })
 );
-app.use(bodyParser.json());
+// Security headers on every response: no sniffing of content types, no
+// framing, HTTPS only once a browser has seen the site over HTTPS, and a
+// Content-Security-Policy for the few HTML pages served here. (The frontend
+// sets its own policy: see frontend/csp.js.)
+app.use(helmet());
+// The largest body any form sends is a few kilobytes: nothing needs more.
+app.use(bodyParser.json({ limit: "20kb" }));
 
 app.use("/api/auth", authRoutes); // login for every role, password reset
 app.use("/api/visitors", visitorRoutes);
@@ -80,6 +88,29 @@ app.get("/terms-of-service", (req, res) => {
 // Basic route to check if the server is running
 app.get("/", (req, res) => {
   res.send("Server is running!");
+});
+
+// Anything else under /api is not an endpoint: a JSON 404, like every other
+// answer the frontend reads.
+app.use("/api", (req, res) => {
+  res.status(404).json({ message: "There is no such endpoint." });
+});
+
+// Errors no route handled: a body that is not JSON or too large, a rate
+// limit store that failed, a bug. The client gets a message and nothing
+// more; the details go to the server log.
+// eslint-disable-next-line no-unused-vars -- Express spots error handlers by their four arguments
+app.use((error, req, res, next) => {
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({ message: "The request body is not valid JSON." });
+  }
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({ message: "The request is too large." });
+  }
+  if (error.status >= 400 && error.status < 500 && error.expose) {
+    return res.status(error.status).json({ message: error.message });
+  }
+  return serverError(res, error);
 });
 
 module.exports = app;

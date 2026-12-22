@@ -3,11 +3,12 @@ const Visitor = require("../models/Visitor");
 const bcrypt = require("bcryptjs"); // For password hashing
 const { signToken, ROLES } = require("../middleware/authMiddleware");
 const { passwordProblem } = require("../services/passwordRules");
-const { readEmail, readCnic, readContact } = require("../services/validation");
+const { readEmail, readCnic, readContact, readText, TEXT_LIMITS } = require("../services/validation");
 const crypto = require("crypto");
 const { sendMail } = require("../services/mailer");
 const { frontendUrl } = require("../services/frontendUrl");
 const { findPage, pagingOr400 } = require("../services/pagination");
+const { serverError } = require("../services/serverError");
 
 const DUPLICATE_FIELD = { email: "Email", cnic: "CNIC", contact: "Contact" };
 
@@ -71,7 +72,8 @@ const registerVisitor = async (req, res) => {
   const email = readEmail(req.body.email);
   const cnic = readCnic(req.body.cnic);
   const contact = readContact(req.body.contact);
-  const badFormat = email.problem || cnic.problem || contact.problem;
+  const checkedName = readText(name, { label: "The name", max: TEXT_LIMITS.name });
+  const badFormat = checkedName.problem || email.problem || cnic.problem || contact.problem;
   if (badFormat) return res.status(400).json({ message: badFormat });
 
   // Validate password match
@@ -86,7 +88,11 @@ const registerVisitor = async (req, res) => {
   try {
     let confirmedByGoogle = false;
     if (googleCredential && process.env.GOOGLE_CLIENT_ID) {
-      const google = await verifyGoogleCredential(googleCredential);
+      // If Google can't be reached, the email is confirmed by link instead
+      const google = await verifyGoogleCredential(googleCredential).catch((error) => {
+        if (error instanceof GoogleUnavailableError) return null;
+        throw error;
+      });
       confirmedByGoogle = google?.email === email.value;
     }
 
@@ -107,7 +113,7 @@ const registerVisitor = async (req, res) => {
     const { token, hash } = newVerifyToken();
 
     visitor = new Visitor({
-      name,
+      name: checkedName.value,
       email: email.value,
       contact: contact.value,
       password: hashedPassword,
@@ -142,7 +148,7 @@ const registerVisitor = async (req, res) => {
       const field = Object.keys(error.keyPattern ?? {})[0];
       return res.status(400).json({ message: `${DUPLICATE_FIELD[field] ?? "Account"} already registered` });
     }
-    res.status(500).json({ message: "Server error", error: error.message });
+    serverError(res, error, "Server error");
   }
 };
 
@@ -167,7 +173,7 @@ const verifyEmail = async (req, res) => {
     }
     return loggedIn(res, 200, visitor, "Your email is confirmed. Welcome!");
   } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
+    serverError(res, error, "Server error");
   }
 };
 
@@ -196,11 +202,27 @@ const resendVerification = async (req, res) => {
 };
 
 
+// How long to wait for Google before giving up on a sign-in.
+const GOOGLE_TIMEOUT_MS = 5000;
+// A Google ID token is a JWT of 1-2 KB; anything far longer is not one.
+const MAX_CREDENTIAL_LENGTH = 4096;
+
+class GoogleUnavailableError extends Error {}
+
 // Checks a Google ID token (the `credential` the Google sign-in button gives the
 // frontend) with Google and returns its verified email and name, or null.
+// Throws GoogleUnavailableError when Google cannot be reached or takes longer
+// than GOOGLE_TIMEOUT_MS, so a slow Google cannot hold requests open.
 const verifyGoogleCredential = async (credential) => {
+  if (credential.length > MAX_CREDENTIAL_LENGTH) return null;
   const url = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`;
-  const response = await fetch(url); // Google rejects expired or forged tokens here
+  let response;
+  try {
+    // Google rejects expired or forged tokens here
+    response = await fetch(url, { signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS) });
+  } catch (error) {
+    throw new GoogleUnavailableError(`Google did not answer: ${error.message}`);
+  }
   if (!response.ok) return null;
   const info = await response.json();
 
@@ -256,7 +278,11 @@ const googleLoginVisitor = async (req, res) => {
 
     return loggedIn(res, 200, visitor, "Login successful");
   } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
+    if (error instanceof GoogleUnavailableError) {
+      console.error(error.message);
+      return res.status(503).json({ message: "Google sign-in is not responding right now. Try again, or log in with your password." });
+    }
+    serverError(res, error, "Server error");
   }
 };
 
@@ -267,8 +293,7 @@ const getAllVisitors = async (req, res) => {
   try {
     res.status(200).json(await findPage(Visitor, {}, paging, (query) => query.sort({ name: 1, _id: 1 })));
   } catch (error) {
-    console.error("Error retrieving visitors:", error.message);
-    res.status(500).json({ message: "Failed to retrieve visitors", error: error.message });
+    serverError(res, error, "Failed to retrieve visitors");
   }
 };
 
@@ -281,8 +306,7 @@ const getMyProfile = async (req, res) => {
     }
     res.status(200).json(visitor);
   } catch (error) {
-    console.error("Error retrieving visitor:", error.message);
-    res.status(500).json({ message: "Failed to retrieve visitor", error: error.message });
+    serverError(res, error, "Failed to retrieve visitor");
   }
 };
 
@@ -301,8 +325,7 @@ const getVisitorById = async (req, res) => {
     }
     res.status(200).json(visitor);
   } catch (error) {
-    console.error("Error retrieving visitor:", error.message);
-    res.status(500).json({ message: "Failed to retrieve visitor", error: error.message });
+    serverError(res, error, "Failed to retrieve visitor");
   }
 };
 

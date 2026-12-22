@@ -394,8 +394,33 @@ describe("Google sign-in", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.visitor.email).toBe(account.email);
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining("id_token=google-id-token"));
+    // Checked with Google, giving up if it does not answer in time
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining("id_token=google-id-token"), { signal: expect.any(AbortSignal) });
     expect((await api().get("/api/visitors/me").set("Authorization", `Bearer ${res.body.token}`)).status).toBe(200);
+  });
+
+  // fetch giving up after the timeout, as it does when Google does not answer
+  const googleTimesOut = () => {
+    global.fetch = jest.fn().mockRejectedValue(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+  };
+
+  test("answers 503 when Google does not answer in time, without saying more", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    process.env.GOOGLE_CLIENT_ID = "client-id";
+    await createVisitor();
+    googleTimesOut();
+
+    const res = await api().post("/api/visitors/google").send({ credential: "google-id-token" });
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ message: expect.stringMatching(/not responding/) });
+  });
+
+  test("does not send Google a credential far longer than any Google token", async () => {
+    process.env.GOOGLE_CLIENT_ID = "client-id";
+    googleSays(verified("a@test.com"));
+    const res = await api().post("/api/visitors/google").send({ credential: "x".repeat(5000) });
+    expect(res.status).toBe(400);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   test("answers 404 with the Google name and email when no visitor has that email", async () => {
@@ -460,6 +485,15 @@ describe("Google sign-in", () => {
       expect(res.body.verificationRequired).toBe(true);
       expect(res.body.token).toBeUndefined();
       expect((await Visitor.findOne({ email: form.email })).emailVerified).toBe(false);
+    });
+
+    test("asks for the emailed link when Google does not answer in time", async () => {
+      process.env.GOOGLE_CLIENT_ID = "client-id";
+      googleTimesOut();
+      const res = await api().post("/api/visitors/register").send({ ...form, googleCredential: "t" });
+      expect(res.status).toBe(201);
+      expect(res.body.verificationRequired).toBe(true);
+      expect(sendMail).toHaveBeenCalledTimes(1);
     });
 
     test("ignores the credential when Google sign-in is not configured", async () => {

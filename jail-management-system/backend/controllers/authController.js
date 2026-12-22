@@ -16,6 +16,8 @@ const { signToken, ROLES } = require("../middleware/authMiddleware");
 const { sendMail } = require("../services/mailer");
 const { frontendUrl } = require("../services/frontendUrl");
 const { passwordProblem } = require("../services/passwordRules");
+const { clearLoginFailures } = require("../middleware/rateLimits");
+const { serverError } = require("../services/serverError");
 
 // Checked in this order; the order is also how roles are listed to the user.
 const ACCOUNT_TYPES = [
@@ -113,7 +115,7 @@ const loginAmong = (types) => async (req, res) => {
 
     return sendLogin(res, usable[0].account, usable[0].role);
   } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
+    serverError(res, error, "Server error");
   }
 };
 
@@ -132,11 +134,18 @@ const resettable = (role) => (role === ROLES.JAILER ? { isActive: { $ne: false }
 
 const ROLE_NAMES = { [ROLES.WARDEN]: "warden", [ROLES.JAILER]: "jailer", [ROLES.VISITOR]: "visitor" };
 
+// At most this many reset links per account are kept waiting at once (the
+// rate limit allows 3 emails to one address an hour, and a link lasts 30
+// minutes, so this is never reached in practice).
+const MAX_WAITING_LINKS = 5;
+
 // POST /api/auth/forgot-password { email }
 // Always answers the same, whether or not the email has an account. Each
 // account with that email gets a token of its own, single-use and valid for
 // RESET_TOKEN_MINUTES, so a reset changes the password of one account only:
 // an email with a warden and a visitor account gets one link for each.
+// A new link does not cancel the ones already sent: otherwise anyone could
+// keep cancelling someone's reset by asking for another in their name.
 const forgotPassword = async (req, res) => {
   const email = normalizeEmail(req.body.email);
   if (!email) {
@@ -152,10 +161,28 @@ const forgotPassword = async (req, res) => {
     const links = [];
     for (const { role, Model } of ACCOUNT_TYPES) {
       const token = crypto.randomBytes(32).toString("hex");
-      const updated = await Model.updateOne(
-        { email, ...resettable(role) },
-        { passwordResetHash: hashToken(token), passwordResetExpires: expires }
-      );
+      const added = { hash: hashToken(token), expires };
+      // One write: drop the account's expired links, add this one, keep the
+      // newest MAX_WAITING_LINKS. (Also clears the single-link fields used
+      // before, which nothing reads any more.)
+      const updated = await Model.collection.updateOne({ email, ...resettable(role) }, [
+        {
+          $set: {
+            passwordResets: {
+              $slice: [
+                {
+                  $concatArrays: [
+                    { $filter: { input: { $ifNull: ["$passwordResets", []] }, cond: { $gt: ["$$this.expires", "$$NOW"] } } },
+                    { $literal: [added] },
+                  ],
+                },
+                -MAX_WAITING_LINKS,
+              ],
+            },
+          },
+        },
+        { $unset: ["passwordResetHash", "passwordResetExpires"] },
+      ]);
       if (updated.matchedCount > 0) {
         links.push({ role, link: `${frontendUrl()}/reset-password?token=${token}` });
       }
@@ -179,42 +206,53 @@ const forgotPassword = async (req, res) => {
     }
     res.status(200).json(answer);
   } catch (error) {
-    console.error("Password reset email failed:", error.message);
+    console.error("Password reset email failed:", error);
     res.status(500).json({ message: "We couldn't send the email right now. Please try again later." });
   }
 };
 
+const INVALID_LINK = "This reset link is invalid or has expired. Ask for a new one.";
+
 // POST /api/auth/reset-password { token, password }
 // Sets the new password on the one account the token was issued to, clears
-// the token so the link works only once, and ends every session that account
-// had open (someone who knew the old password is logged out too).
+// every reset link that account had so none works again, and ends every
+// session it had open (someone who knew the old password is logged out too).
+// The new password is checked against that account's email.
 const resetPassword = async (req, res) => {
   const { token, password } = req.body;
-  if (typeof token !== "string" || !token || typeof password !== "string" || !password) {
+  if (typeof token !== "string" || !token || token.length > 128 || typeof password !== "string" || !password) {
     return res.status(400).json({ message: "A reset link and a new password are required." });
   }
-  const weak = passwordProblem(password);
-  if (weak) return res.status(400).json({ message: weak });
 
   try {
-    const valid = { passwordResetHash: hashToken(token), passwordResetExpires: { $gt: new Date() } };
-    const hashed = await bcrypt.hash(password, 10);
-    let changed = 0;
+    const valid = { passwordResets: { $elemMatch: { hash: hashToken(token), expires: { $gt: new Date() } } } };
+    let found = null;
     for (const { role, Model } of ACCOUNT_TYPES) {
-      const result = await Model.updateOne({ ...valid, ...resettable(role) }, {
-        $set: { password: hashed },
-        $unset: { passwordResetHash: 1, passwordResetExpires: 1 },
-        $inc: { sessionVersion: 1 }, // logs out every device still signed in
-      });
-      changed += result.modifiedCount;
-      if (changed > 0) break; // a token belongs to one account
+      const account = await Model.findOne({ ...valid, ...resettable(role) }).select("email");
+      if (account) {
+        found = { role, Model, account };
+        break; // a token belongs to one account
+      }
     }
-    if (changed === 0) {
-      return res.status(400).json({ message: "This reset link is invalid or has expired. Ask for a new one." });
-    }
+    if (!found) return res.status(400).json({ message: INVALID_LINK });
+
+    // Refused passwords leave the link usable, to try again with another
+    const weak = passwordProblem(password, { email: found.account.email });
+    if (weak) return res.status(400).json({ message: weak });
+
+    const hashed = await bcrypt.hash(password, 10);
+    const result = await found.Model.updateOne({ _id: found.account._id, ...valid, ...resettable(found.role) }, {
+      $set: { password: hashed },
+      $unset: { passwordResets: 1 },
+      $inc: { sessionVersion: 1 }, // logs out every device still signed in
+    });
+    // The same link used twice at once: only the first changes the password
+    if (result.modifiedCount === 0) return res.status(400).json({ message: INVALID_LINK });
+
+    clearLoginFailures(found.account.email);
     res.status(200).json({ message: "Your password has been changed. You can log in now." });
   } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
+    serverError(res, error, "Server error");
   }
 };
 

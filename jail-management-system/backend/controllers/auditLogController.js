@@ -8,6 +8,7 @@ const Guideline = require("../models/Guideline");
 const { inTransaction } = require("../services/transaction");
 const { logAction } = require("../services/auditLog");
 const { findPage, pagingOr400 } = require("../services/pagination");
+const { serverError } = require("../services/serverError");
 
 const { ACTIONS } = AuditLog;
 
@@ -65,7 +66,7 @@ const getAuditLog = async (req, res) => {
     await markRestorable(page.data);
     res.status(200).json(page);
   } catch (error) {
-    res.status(500).json({ message: "Error loading the audit log" });
+    serverError(res, error, "Error loading the audit log");
   }
 };
 
@@ -112,7 +113,7 @@ const restoreDeletion = async (req, res) => {
       const taken = TAKEN[entry?.entity];
       return res.status(409).json({ message: taken ? taken(error.keyValue ?? {}) : "A record like this one exists again, so it cannot come back." });
     }
-    res.status(500).json({ message: "Error restoring the record" });
+    serverError(res, error, "Error restoring the record");
   }
 };
 

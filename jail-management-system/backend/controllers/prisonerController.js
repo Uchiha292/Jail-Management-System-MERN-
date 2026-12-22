@@ -8,8 +8,10 @@ const { inTransaction } = require("../services/transaction");
 const { logDeletion } = require("../services/auditLog");
 const { parseSentence } = require("../services/sentence");
 const { readPaging, aggregatePage } = require("../services/pagination");
+const { serverError, inputProblem, isInputError } = require("../services/serverError");
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+const { readDay, readText, readTextIfSent, TEXT_LIMITS } = require("../services/validation");
 
 const SENTENCE_HELP = 'Enter the sentence in years and months (e.g. "2 years 6 months"), or mark it as life.';
 
@@ -38,10 +40,19 @@ const readSentence = ({ sentenceMonths, lifeSentence, sentenceDuration }) => {
 // It cannot be later than today (UTC).
 const readAdmittedOn = (admittedOn) => {
   if (admittedOn === undefined || admittedOn === null || admittedOn === "") return null;
-  if (Number.isNaN(Date.parse(admittedOn))) return { problem: "Enter a valid admission date." };
-  const day = Prisoner.startOfDay(admittedOn);
+  const day = readDay(admittedOn);
+  if (!day) return { problem: "Enter a valid admission date, as YYYY-MM-DD." };
   if (day > Prisoner.startOfDay(new Date())) return { problem: "The admission date cannot be in the future." };
   return { value: day };
+};
+
+// The name and crime a request gives, read with `read` (readText, or
+// readTextIfSent for an update): { name, crime } or { problem }.
+const readPrisonerText = (body, read) => {
+  const name = read(body.name, { label: "The name", max: TEXT_LIMITS.name });
+  const crime = read(body.crime, { label: "The crime", max: TEXT_LIMITS.crime });
+  const problem = name.problem || crime.problem;
+  return problem ? { problem } : { name: name.value, crime: crime.value };
 };
 
 // Add a new prisoner, optionally placing them in a cell
@@ -55,7 +66,8 @@ const addPrisoner = async (req, res) => {
     });
   }
   const admitted = readAdmittedOn(req.body.admittedOn);
-  const badInput = sentence.problem || admitted?.problem;
+  const text = readPrisonerText(req.body, readText);
+  const badInput = text.problem || sentence.problem || admitted?.problem;
   if (badInput) return res.status(400).json({ message: badInput });
   // Checked before the lookup below, where an object would act as a query operator
   if (cellNumber != null && typeof cellNumber !== "string") {
@@ -64,9 +76,9 @@ const addPrisoner = async (req, res) => {
 
   try {
     const newPrisoner = new Prisoner({
-      name,
+      name: text.name,
       age,
-      crime,
+      crime: text.crime,
       ...sentence.fields,
       ...(admitted ? { admittedOn: admitted.value } : {}),
     });
@@ -84,13 +96,10 @@ const addPrisoner = async (req, res) => {
     if (error instanceof CellAssignmentError) {
       return res.status(error.status).json({ message: error.message });
     }
-    if (error.name === "ValidationError") {
-      return res.status(400).json({ message: error.message });
+    if (isInputError(error)) {
+      return res.status(400).json({ message: inputProblem(error) });
     }
-    res.status(500).json({
-      message: "An error occurred while adding the prisoner.",
-      error: error.message,
-    });
+    serverError(res, error, "An error occurred while adding the prisoner.");
   }
 };
 
@@ -171,10 +180,7 @@ const getAllPrisoners = async (req, res) => {
 
     res.status(200).json(await aggregatePage(Prisoner, pipeline, paging));
   } catch (error) {
-    res.status(500).json({
-      message: "An error occurred while fetching prisoners.",
-      error: error.message,
-    });
+    serverError(res, error, "An error occurred while fetching prisoners.");
   }
 };
 
@@ -195,7 +201,7 @@ const lookupPrisoners = async (req, res) => {
     const prisoners = await Prisoner.find(filter).select("_id name").limit(10);
     res.status(200).json(prisoners);
   } catch (error) {
-    res.status(500).json({ message: "An error occurred while looking up the prisoner." });
+    serverError(res, error, "An error occurred while looking up the prisoner.");
   }
 };
 
@@ -215,16 +221,13 @@ const getPrisonerById = async (req, res) => {
 
     res.status(200).json(prisoner);
   } catch (error) {
-    res.status(500).json({
-      message: "An error occurred while fetching the prisoner.",
-      error: error.message,
-    });
+    serverError(res, error, "An error occurred while fetching the prisoner.");
   }
 };
 
 const updatePrisoner = async (req, res) => {
   const { id } = req.params;
-  const { name, age, crime, cellNumber } = req.body;
+  const { age, cellNumber } = req.body;
 
   if (!isValidObjectId(id)) {
     return res.status(400).json({ message: "Invalid prisoner ID format." });
@@ -240,10 +243,11 @@ const updatePrisoner = async (req, res) => {
     // bad age cannot leave the prisoner moved to a new cell with old details.
     const sentence = readSentence(req.body);
     const admitted = readAdmittedOn(req.body.admittedOn);
-    const badInput = sentence?.problem || admitted?.problem;
+    const text = readPrisonerText(req.body, readTextIfSent);
+    const badInput = text.problem || sentence?.problem || admitted?.problem;
     if (badInput) return res.status(400).json({ message: badInput });
 
-    for (const [field, value] of Object.entries({ name, age, crime, ...sentence?.fields })) {
+    for (const [field, value] of Object.entries({ name: text.name, age, crime: text.crime, ...sentence?.fields })) {
       if (value !== undefined || field === "sentenceMonths") prisoner.set(field, value);
     }
     if (admitted) prisoner.admittedOn = admitted.value;
@@ -262,16 +266,13 @@ const updatePrisoner = async (req, res) => {
     if (error instanceof CellAssignmentError) {
       return res.status(error.status).json({ message: error.message });
     }
-    if (error.name === "ValidationError" || error.name === "CastError") {
-      return res.status(400).json({ message: error.message });
+    if (isInputError(error)) {
+      return res.status(400).json({ message: inputProblem(error) });
     }
     if (error.name === "DocumentNotFoundError") {
       return res.status(404).json({ message: "Prisoner not found." }); // deleted meanwhile
     }
-    res.status(500).json({
-      message: "An error occurred while updating the prisoner.",
-      error: error.message,
-    });
+    serverError(res, error, "An error occurred while updating the prisoner.");
   }
 };
 
@@ -312,10 +313,7 @@ const deletePrisoner = async (req, res) => {
       prisoner: deletedPrisoner,
     });
   } catch (error) {
-    res.status(500).json({
-      message: "An error occurred while deleting the prisoner.",
-      error: error.message,
-    });
+    serverError(res, error, "An error occurred while deleting the prisoner.");
   }
 };
 

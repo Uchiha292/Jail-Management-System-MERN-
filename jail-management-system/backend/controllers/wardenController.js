@@ -3,8 +3,9 @@ const Warden = require('../models/Warden');
 const bcrypt = require('bcryptjs'); // Import bcryptjs
 const { ROLES } = require('../middleware/authMiddleware');
 const { passwordProblem } = require('../services/passwordRules');
-const { readEmail } = require('../services/validation');
+const { readEmail, readText, TEXT_LIMITS } = require('../services/validation');
 const crypto = require('crypto');
+const { serverError } = require("../services/serverError");
 
 // First-time setup (creating the first warden without a login) needs the
 // SETUP_TOKEN from the server's .env, so that whoever finds a fresh
@@ -43,6 +44,8 @@ const addWarden = async (req, res) => {
   const checkedEmail = readEmail(req.body.email);
   if (checkedEmail.problem) return res.status(400).json({ message: checkedEmail.problem });
   const email = checkedEmail.value;
+  const checkedName = readText(name, { label: "The name", max: TEXT_LIMITS.name });
+  if (checkedName.problem) return res.status(400).json({ message: checkedName.problem });
 
   const weak = passwordProblem(password, { email });
   if (weak) return res.status(400).json({ message: weak });
@@ -67,7 +70,7 @@ const addWarden = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10); // 10 is the salt rounds
 
     const newWarden = new Warden({
-      name,
+      name: checkedName.value,
       email,
       password: hashedPassword, // Save the hashed password, not the plain one
       // Two setup requests can both pass the count check above; this unique
@@ -94,7 +97,7 @@ const addWarden = async (req, res) => {
       }
       return res.status(400).json({ message: "Email already exists" });
     }
-    res.status(500).json({ message: "Server error", error: error.message });
+    serverError(res, error, "Server error");
   }
 };
 
@@ -105,7 +108,7 @@ const getSetupStatus = async (req, res) => {
     const wardenCount = await Warden.countDocuments();
     res.status(200).json({ needsFirstWarden: wardenCount === 0, setupEnabled: setupToken() !== null });
   } catch (error) {
-    res.status(500).json({ message: "Server error" });
+    serverError(res, error, "Server error");
   }
 };
 

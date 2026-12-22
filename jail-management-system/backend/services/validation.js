@@ -30,4 +30,48 @@ const readContact = (contact) => {
   return { value: `0${match[1]}` };
 };
 
-module.exports = { isValidObjectId, readEmail, readCnic, readContact };
+// A calendar day, as the date pickers send it: "YYYY-MM-DD", optionally with
+// a UTC time after it ("2027-01-05T15:30:00Z", from toISOString()), which
+// counts as that day. Returns midnight UTC of the day, or null. Nothing else
+// is read: new Date() would also take 0, "01/05/2027" (read in the server's
+// time zone, so the day saved would depend on where the server runs) or
+// "2027-01-05T00:30:00+05:00" (the 4th in UTC).
+const DAY_FORMAT = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z)?$/;
+const readDay = (value) => {
+  const match = typeof value === "string" ? DAY_FORMAT.exec(value.trim()) : null;
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  // Date.UTC rolls 2027-02-30 over into March: refuse days that don't exist
+  if (year < 1900 || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return date;
+};
+
+// Free text a person types (a name, a description): it must be text, and it
+// is stored trimmed. Returns { value } (undefined when absent and not
+// required), or { problem }. `label` starts the message: "The name".
+const readText = (value, { label, max, required = true }) => {
+  if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) {
+    return required ? { problem: `${label} is required.` } : { value: undefined };
+  }
+  if (typeof value !== "string") return { problem: `${label} must be text.` };
+  const text = value.trim();
+  if (text.length > max) return { problem: `${label} can be at most ${max} characters long.` };
+  return { value: text };
+};
+
+// For updates: a field left out stays as it is (value undefined), but one
+// that is sent must be filled in.
+const readTextIfSent = (value, options) => (value === undefined ? { value: undefined } : readText(value, options));
+
+// The longest text each kind of field takes, here and in the schemas.
+const TEXT_LIMITS = {
+  name: 100,
+  crime: 200,
+  title: 200,
+  description: 5000,
+  facility: 120,
+  cellNo: 20,
+};
+
+module.exports = { isValidObjectId, readEmail, readCnic, readContact, readDay, readText, readTextIfSent, TEXT_LIMITS };

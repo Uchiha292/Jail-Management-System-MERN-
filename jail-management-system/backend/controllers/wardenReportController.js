@@ -1,6 +1,7 @@
 const Prisoner = require("../models/Prisoner");
 const Incident = require("../models/Incident");
 const { paginationMeta, pagingOr400 } = require("../services/pagination");
+const { serverError } = require("../services/serverError");
 
 // GET /api/warden-report/incident-frequency?page&limit: how many incidents
 // each prisoner was involved in, most first (ties by name), a page at a time:
@@ -27,7 +28,7 @@ const getIncidentFrequency = async (req, res) => {
     const totals = result.totals[0] ?? { prisoners: 0, incidents: 0 };
     res.json({ data: result.data, pagination: paginationMeta(paging, totals.prisoners), totalIncidents: totals.incidents });
   } catch (error) {
-    res.status(500).json({ message: "Error building the incident frequency report" });
+    serverError(res, error, "Error building the incident frequency report");
   }
 };
 
@@ -82,7 +83,7 @@ const getIncidentsByMonth = async (req, res) => {
     });
     res.json({ data });
   } catch (error) {
-    res.status(500).json({ message: "Error counting incidents by month" });
+    serverError(res, error, "Error counting incidents by month");
   }
 };
 
@@ -112,7 +113,7 @@ const getPrisonersInfo = async (req, res) => {
     ]);
     res.json(demographics);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    serverError(res, error);
   }
 };
 

@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { TEXT_LIMITS } = require("../services/validation");
 
 const TRANSFER_STATUSES = ["Pending", "Approved", "Rejected"];
 
@@ -18,10 +19,12 @@ const transferSchema = new mongoose.Schema({
   },
   fromFacility: {
     type: String,
+    maxlength: TEXT_LIMITS.facility,
     required: true,
   },
   toFacility: {
     type: String,
+    maxlength: TEXT_LIMITS.facility,
     required: true,
   },
   transferDate: {

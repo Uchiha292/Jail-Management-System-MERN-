@@ -3,8 +3,11 @@ const { inTransaction } = require("../services/transaction");
 const { logDeletion } = require("../services/auditLog");
 const Prisoner = require("../models/Prisoner");
 const { ROLES } = require("../middleware/authMiddleware");
-const { isValidObjectId } = require("../services/validation");
+const { isValidObjectId, readText, readTextIfSent, TEXT_LIMITS } = require("../services/validation");
+
+const DESCRIPTION = { label: "The description", max: TEXT_LIMITS.description };
 const { findPage, pagingOr400 } = require("../services/pagination");
+const { serverError, inputProblem, isInputError } = require("../services/serverError");
 
 const SEVERITIES = Incident.schema.path("severity").enumValues;
 
@@ -14,10 +17,6 @@ const MODEL_BY_ROLE = { [ROLES.JAILER]: "Jailer", [ROLES.WARDEN]: "Warden" };
 // Works on a query and on a document alike.
 const DETAILS = [{ path: "prisoner" }, { path: "reportedBy", select: "name" }];
 const withDetails = (queryOrDocument) => queryOrDocument.populate(DETAILS);
-
-// A missing description, an unknown severity or a malformed ID is the
-// caller's mistake (400), not a server error.
-const isBadInput = (error) => error.name === "ValidationError" || error.name === "CastError";
 
 // Checks the prisoner an incident names: 400 malformed ID, 404 no such prisoner.
 const prisonerProblem = async (prisoner) => {
@@ -56,12 +55,14 @@ const getAllIncidents = async (req, res) => {
     for (const { _id, count } of bySeverity) if (_id in counts) counts[_id] = count;
     res.status(200).json({ ...page, counts });
   } catch (error) {
-    res.status(500).json({ message: "Error retrieving incidents", error });
+    serverError(res, error, "Error retrieving incidents");
   }
 };
 
 const AddIncident = async (req, res) => {
-  const { prisoner, description, severity } = req.body;
+  const { prisoner, severity } = req.body;
+  const description = readText(req.body.description, DESCRIPTION);
+  if (description.problem) return res.status(400).json({ message: description.problem });
 
   try {
     const problem = await prisonerProblem(prisoner);
@@ -69,7 +70,7 @@ const AddIncident = async (req, res) => {
 
     const incidentAdded = new Incident({
       prisoner,
-      description,
+      description: description.value,
       severity,
       reportedBy: req.user.id,
       reporterModel: MODEL_BY_ROLE[req.user.role],
@@ -78,8 +79,8 @@ const AddIncident = async (req, res) => {
     await withDetails(incidentAdded); // frontend shows the prisoner's and reporter's names
     res.status(201).json(incidentAdded);
   } catch (error) {
-    if (isBadInput(error)) return res.status(400).json({ message: error.message });
-    res.status(500).json({ message: "Error creating incident", error });
+    if (isInputError(error)) return res.status(400).json({ message: inputProblem(error) });
+    serverError(res, error, "Error creating incident");
   }
 };
 
@@ -95,7 +96,10 @@ const updateIncident = async (req, res) => {
     }
     if (!mayChange(incident, req.user)) return res.status(403).json({ message: NOT_YOURS });
 
-    const { prisoner, description, severity } = req.body;
+    const { prisoner, severity } = req.body;
+    const text = readTextIfSent(req.body.description, DESCRIPTION);
+    if (text.problem) return res.status(400).json({ message: text.problem });
+    const description = text.value;
     if (prisoner !== undefined) {
       const problem = await prisonerProblem(prisoner);
       if (problem) return res.status(problem.status).json({ message: problem.message });
@@ -106,8 +110,8 @@ const updateIncident = async (req, res) => {
     await incident.save();
     res.status(200).json(await withDetails(incident));
   } catch (error) {
-    if (isBadInput(error)) return res.status(400).json({ message: error.message });
-    res.status(500).json({ message: "Error updating incident", error });
+    if (isInputError(error)) return res.status(400).json({ message: inputProblem(error) });
+    serverError(res, error, "Error updating incident");
   }
 };
 
@@ -131,7 +135,7 @@ const deleteIncident = async (req, res) => {
     if (!deleted) return res.status(404).json({ message: "Incident not found" });
     res.status(200).json({ message: "Incident deleted successfully" });
   } catch (error) {
-    res.status(500).json({ message: "Error deleting incident", error });
+    serverError(res, error, "Error deleting incident");
   }
 };
 

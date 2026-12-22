@@ -8,6 +8,7 @@ const { inTransaction } = require("../services/transaction");
 const { logDeletion } = require("../services/auditLog");
 
 const { findPage, pagingOr400 } = require("../services/pagination");
+const { serverError } = require("../services/serverError");
 const { DECISIONS, MAX_DAYS_AHEAD, MAX_OPEN_REQUESTS, VisitTransitionError, startOfToday, startOfDay, VISIT_STATUSES } = VisitationRequest;
 
 // Reads ?status as a filter ({} for none): one status, or several separated
@@ -65,6 +66,7 @@ const transferProblem = async (prisonerId, day) => {
 };
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+const { readDay } = require("../services/validation");
 
 // ---------------------------------------------------------------------------
 // Visitor side (mounted at /api/visitation-request)
@@ -83,11 +85,11 @@ const createRequest = async (req, res) => {
     return res.status(400).json({ message: "Invalid prisoner ID format." });
   }
 
-  if (Number.isNaN(new Date(visitDate).getTime())) {
-    return res.status(400).json({ message: "Invalid visit date." });
+  // Visits are booked by the day, kept as midnight UTC
+  const date = readDay(visitDate);
+  if (!date) {
+    return res.status(400).json({ message: "Invalid visit date. Send it as YYYY-MM-DD." });
   }
-  // Visits are booked by the day, in UTC: any time on a day is that day.
-  const date = startOfDay(visitDate);
   const today = startOfToday();
   if (date < today) {
     return res.status(400).json({ message: "The visit date cannot be in the past." });
@@ -143,11 +145,7 @@ const createRequest = async (req, res) => {
       // The same request, sent twice at once: the database kept the first
       return res.status(409).json({ message: DUPLICATE_VISIT });
     }
-    console.error("Error while creating visitation request:", error);
-    res.status(500).json({
-      message: "An error occurred while submitting the visitation request.",
-      error: error.message,
-    });
+    serverError(res, error, "An error occurred while submitting the visitation request.");
   }
 };
 
@@ -184,7 +182,7 @@ const getHistoryByVisitorEmail = async (req, res) => {
       await findPage(VisitationRequest, filter, paging, (query) => query.populate("prisonerId", "name crime").sort(when.sort))
     );
   } catch (error) {
-    res.status(500).json({ message: "An error occurred.", error: error.message });
+    serverError(res, error, "An error occurred.");
   }
 };
 
@@ -209,7 +207,7 @@ const sendDecisionError = (res, error, fallbackMessage) => {
   if (error instanceof VisitTransitionError) {
     return res.status(error.status).json({ message: error.message, request: error.request });
   }
-  return res.status(500).json({ message: fallbackMessage, error: error.message });
+  return serverError(res, error, fallbackMessage);
 };
 
 // GET /api/visitation-request/requests?status&page&limit: every request,
@@ -222,7 +220,7 @@ const getAllRequests = async (req, res) => {
   try {
     res.status(200).json(await findPage(VisitationRequest, status, paging, (query) => query.sort({ visitDate: -1, _id: -1 })));
   } catch (error) {
-    res.status(500).json({ message: "An error occurred.", error: error.message });
+    serverError(res, error, "An error occurred.");
   }
 };
 
@@ -242,7 +240,7 @@ const getRequestById = async (req, res) => {
 
     res.status(200).json(visitationRequest);
   } catch (error) {
-    res.status(500).json({ message: "An error occurred.", error: error.message });
+    serverError(res, error, "An error occurred.");
   }
 };
 
@@ -294,7 +292,7 @@ const deleteRequest = async (req, res) => {
       request: deletedRequest,
     });
   } catch (error) {
-    res.status(500).json({ message: "An error occurred.", error: error.message });
+    serverError(res, error, "An error occurred.");
   }
 };
 
@@ -325,7 +323,7 @@ const getAllRequestsWithDetails = async (req, res) => {
     ]);
     res.status(200).json({ ...page, counts });
   } catch (error) {
-    res.status(500).json({ message: "Error retrieving All Visitation Request", error });
+    serverError(res, error, "Error retrieving All Visitation Request");
   }
 };
 

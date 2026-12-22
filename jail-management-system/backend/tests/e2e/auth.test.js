@@ -227,10 +227,62 @@ describe("password reset", () => {
   test("refuses an expired link", async () => {
     const { account } = await createVisitor();
     await forgot(account.email);
-    await Visitor.updateOne({ _id: account._id }, { passwordResetExpires: new Date(Date.now() - 1000) });
+    await Visitor.updateOne({ _id: account._id }, { "passwordResets.$[].expires": new Date(Date.now() - 1000) });
 
     const res = await reset(tokenFromEmail(), "brand new secret");
     expect(res.status).toBe(400);
+  });
+
+  test("asking again does not cancel a link already sent; using one cancels them all", async () => {
+    // Someone else asks for a reset in the victim's name after the victim did
+    const { account } = await createVisitor();
+    await forgot(account.email);
+    const first = tokenFromEmail();
+    await forgot(account.email);
+    const second = tokenFromEmail();
+    expect(second).not.toBe(first);
+
+    expect((await reset(first, "brand new secret")).status).toBe(200);
+    expect((await reset(second, "another new secret")).status).toBe(400);
+    expect((await login({ email: account.email, password: "brand new secret" })).status).toBe(200);
+  });
+
+  test("keeps no expired links and at most 5 waiting", async () => {
+    const { account } = await createVisitor();
+    const old = { hash: "0".repeat(64), expires: new Date(Date.now() - 1000) };
+    const waiting = Array.from({ length: 5 }, (_, i) => ({ hash: String(i).repeat(64), expires: new Date(Date.now() + 60000) }));
+    // Plus the single-link fields used before, which a new link clears
+    await Visitor.collection.updateOne({ _id: account._id }, { $set: { passwordResets: [old, ...waiting], passwordResetHash: "x", passwordResetExpires: new Date() } });
+
+    await forgot(account.email);
+
+    const saved = await Visitor.collection.findOne({ _id: account._id });
+    expect(saved.passwordResets).toHaveLength(5);
+    expect(saved.passwordResets.map((r) => r.hash)).toEqual([...waiting.slice(1).map((r) => r.hash), expect.stringMatching(/^[0-9a-f]{64}$/)]);
+    expect(saved).not.toHaveProperty("passwordResetHash");
+    expect(saved).not.toHaveProperty("passwordResetExpires");
+    expect((await reset(tokenFromEmail(), "brand new secret")).status).toBe(200);
+  });
+
+  test("refuses the account's own email as the new password, and keeps the link usable", async () => {
+    const { account } = await createWarden({ email: "first.last@test.com" });
+    await forgot(account.email);
+    const token = tokenFromEmail();
+
+    for (const password of ["first.last@test.com", "First.Last@Test.com"]) {
+      const res = await reset(token, password);
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/email address/);
+    }
+    expect((await reset(token, "brand new secret")).status).toBe(200);
+  });
+
+  test("one link used twice at once changes the password once", async () => {
+    const { account } = await createVisitor();
+    await forgot(account.email);
+    const token = tokenFromEmail();
+    const results = await Promise.all([reset(token, "brand new secret"), reset(token, "other new secret")]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
   });
 
   test("refuses a made-up token", async () => {

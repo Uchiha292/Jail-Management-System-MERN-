@@ -3,8 +3,9 @@ const { inTransaction } = require("../services/transaction");
 const { logDeletion } = require("../services/auditLog");
 const Cell=require("../models/Cell");
 const { assignCell, CellAssignmentError } = require("../services/cellAssignment");
-const { isValidObjectId } = require("../services/validation");
+const { isValidObjectId, readText, TEXT_LIMITS } = require("../services/validation");
 const { findPage, pagingOr400 } = require("../services/pagination");
+const { serverError, inputProblem, isInputError } = require("../services/serverError");
 
 // Compares the digits in cell numbers as numbers.
 const NUMERIC = { locale: "en", numericOrdering: true };
@@ -29,16 +30,19 @@ const getAllCells = async (req, res) => {
       )
     );
   } catch (error) {
-    res.status(500).json({ message: "Error retrieving cells", error });
+    serverError(res, error, "Error retrieving cells");
   }
 };
 
 const AddCells = async (req, res) => {
-  const { cellNo, capacity } = req.body;
+  const { capacity } = req.body;
 
-  if (!cellNo || !capacity) {
+  if (!req.body.cellNo || !capacity) {
     return res.status(400).json({ message: "cellNo and capacity are required" });
   }
+  const checkedCellNo = readText(req.body.cellNo, { label: "The cell number", max: TEXT_LIMITS.cellNo });
+  if (checkedCellNo.problem) return res.status(400).json({ message: checkedCellNo.problem });
+  const cellNo = checkedCellNo.value;
 
   try {
     // Cells start empty; prisoners are added with PUT /add-prisoner.
@@ -49,10 +53,10 @@ const AddCells = async (req, res) => {
     if (error.code === 11000) {
       return res.status(400).json({ message: `Cell ${cellNo} already exists` });
     }
-    if (error.name === "ValidationError") {
-      return res.status(400).json({ message: error.message });
+    if (isInputError(error)) {
+      return res.status(400).json({ message: inputProblem(error) });
     }
-    res.status(500).json({ message: "Error creating cell", error });
+    serverError(res, error, "Error creating cell");
   }
 };
 
@@ -87,7 +91,7 @@ const AddPrisonerToCell= async (req, res) => {
     if (error.name === "DocumentNotFoundError") {
       return res.status(404).json({ message: "Prisoner not found" }); // deleted meanwhile
     }
-    res.status(500).json({ message: "Error updating cell", error });
+    serverError(res, error, "Error updating cell");
   }
 };
 
@@ -114,7 +118,7 @@ const deleteCell = async (req, res) => {
 
     res.status(200).json({ message: "Cell deleted successfully" });
   } catch (error) {
-    res.status(500).json({ message: "Error deleting cell", error });
+    serverError(res, error, "Error deleting cell");
   }
 };
 
@@ -145,7 +149,7 @@ const updateCellCapacity = async (req, res) => {
     }
     res.status(200).json(updated);
   } catch (error) {
-    res.status(500).json({ message: "Error updating cell", error });
+    serverError(res, error, "Error updating cell");
   }
 };
 
@@ -181,7 +185,7 @@ const RemovePrisonerFromCell= async (req, res) => {
   
       res.status(200).json({message: "Prisoner Sucessfully removed from cell", GivenCell: updatedCell });
     } catch (error) {
-      res.status(500).json({ message: "Error removing prisoner from cell", error });
+      serverError(res, error, "Error removing prisoner from cell");
     }
   };
   

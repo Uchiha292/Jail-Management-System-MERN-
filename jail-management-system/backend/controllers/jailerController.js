@@ -3,8 +3,9 @@ const Jailer = require("../models/Jailer");
 const { inTransaction } = require("../services/transaction");
 const { logAction } = require("../services/auditLog");
 const { passwordProblem } = require("../services/passwordRules");
-const { readEmail, isValidObjectId } = require("../services/validation");
+const { readEmail, isValidObjectId, readText, TEXT_LIMITS } = require("../services/validation");
 const { findPage, pagingOr400 } = require("../services/pagination");
+const { serverError } = require("../services/serverError");
 
 const EMAIL_TAKEN = "Email already registered";
 const BAD_ID = "Invalid jailer ID format.";
@@ -18,6 +19,8 @@ const addJailer = async (req, res) => {
 
   const email = readEmail(req.body.email);
   if (email.problem) return res.status(400).json({ message: email.problem });
+  const checkedName = readText(name, { label: "The name", max: TEXT_LIMITS.name });
+  if (checkedName.problem) return res.status(400).json({ message: checkedName.problem });
 
   const weak = passwordProblem(password, { email: email.value });
   if (weak) return res.status(400).json({ message: weak });
@@ -32,13 +35,13 @@ const addJailer = async (req, res) => {
     // Hash the password before saving
     const hashedPassword = await bcrypt.hash(password, 10); // 10 is the salt rounds
 
-    const newJailer = new Jailer({ name, email: email.value, password: hashedPassword }); // Use hashed password
+    const newJailer = new Jailer({ name: checkedName.value, email: email.value, password: hashedPassword }); // Use hashed password
     await newJailer.save();
     res.status(201).json({ message: "Jailer added successfully", jailer: newJailer });
   } catch (error) {
     if (error.code === 11000) return res.status(400).json({ message: EMAIL_TAKEN });
     console.error("Error adding jailer:", error); // Log the actual error for debugging
-    res.status(500).json({ message: "Server error", error: error.message });
+    serverError(res, error, "Server error");
   }
 };
 
@@ -52,7 +55,11 @@ const updateJailer = async (req, res) => {
 
   // Only change the fields that were sent, and never store a plain-text password
   const updates = {};
-  if (name) updates.name = name;
+  if (name) {
+    const checkedName = readText(name, { label: "The name", max: TEXT_LIMITS.name });
+    if (checkedName.problem) return res.status(400).json({ message: checkedName.problem });
+    updates.name = checkedName.value;
+  }
   if (req.body.email) {
     const email = readEmail(req.body.email);
     if (email.problem) return res.status(400).json({ message: email.problem });
@@ -77,7 +84,7 @@ const updateJailer = async (req, res) => {
     res.status(200).json({ message: "Jailer updated successfully", jailer: updatedJailer });
   } catch (error) {
     if (error.code === 11000) return res.status(400).json({ message: EMAIL_TAKEN });
-    res.status(500).json({ message: "Server error", error: error.message });
+    serverError(res, error, "Server error");
   }
 };
 
@@ -116,7 +123,7 @@ const setActive = (isActive) => async (req, res) => {
 
     res.status(200).json({ message: `Jailer ${isActive ? "activated" : "deactivated"} successfully`, jailer });
   } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
+    serverError(res, error, "Server error");
   }
 };
 
@@ -138,7 +145,7 @@ const getAllJailers = async (req, res) => {
     ]);
     res.status(200).json({ ...page, counts: { active, deactivated: all - active } });
   } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
+    serverError(res, error, "Server error");
   }
 };
 

@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { softDelete } = require("../services/softDelete");
+const { TEXT_LIMITS } = require("../services/validation");
 
 const incidentSchema = new mongoose.Schema({
   prisoner: {
@@ -9,6 +10,7 @@ const incidentSchema = new mongoose.Schema({
   },
   description: {
     type: String,
+    maxlength: TEXT_LIMITS.description,
     required: true,
   },
   date: {

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { softDelete } = require("../services/softDelete");
 const { parseSentence, formatSentence, addMonths } = require("../services/sentence");
+const { TEXT_LIMITS } = require("../services/validation");
 
 // Midnight UTC of the day `date` falls on: admission and release are calendar days.
 const startOfDay = (date) => {
@@ -12,6 +13,7 @@ const startOfDay = (date) => {
 const prisonerSchema = new mongoose.Schema({
   name: {
     type: String,
+    maxlength: TEXT_LIMITS.name,
     required: true,
   },
   age: {
@@ -22,6 +24,7 @@ const prisonerSchema = new mongoose.Schema({
   },
   crime: {
     type: String,
+    maxlength: TEXT_LIMITS.crime,
     required: true,
   },
   // The sentence, as a number of months, or as a life sentence (no months).

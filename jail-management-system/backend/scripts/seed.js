@@ -1,10 +1,13 @@
 // Fills the database with sample data for development and demos.
 //
-//   npm run seed               # only runs if the database holds no data yet
-//   npm run seed -- --reset    # DELETES every warden, jailer, visitor, prisoner,
-//                              # cell, transfer, incident, visit and guideline first
+//   npm run seed                                # only runs if the database holds no data yet
+//   npm run seed -- --reset --yes-wipe <dbname> # DELETES every warden, jailer, visitor,
+//                                               # prisoner, cell, transfer, incident, visit
+//                                               # and guideline in <dbname> first
 //
-// Every account it creates signs in with the password below.
+// Every account it creates signs in with the password below, so it never
+// runs in production, and only against a database on this machine or one
+// named in SEED_ALLOW_DB (see scripts/seedGuard.js).
 require("dotenv").config();
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
@@ -17,6 +20,7 @@ const Transfer = require("../models/Transfer");
 const Incident = require("../models/Incident");
 const VisitationRequest = require("../models/VisitationRequest");
 const Guideline = require("../models/Guideline");
+const { seedProblem } = require("./seedGuard");
 
 const PASSWORD = "Password123!";
 const MODELS = [Warden, Jailer, Visitor, Prisoner, Cell, Transfer, Incident, VisitationRequest, Guideline];
@@ -118,6 +122,16 @@ const seed = async () => {
     console.error("MONGO_URI is not set (backend/.env).");
     process.exit(1);
   }
+  const problem = seedProblem({
+    uri: process.env.MONGO_URI,
+    nodeEnv: process.env.NODE_ENV,
+    allowedDbs: process.env.SEED_ALLOW_DB,
+    argv: process.argv,
+  });
+  if (problem) {
+    console.error(problem);
+    process.exit(1);
+  }
   await mongoose.connect(process.env.MONGO_URI);
 
   const counts = await Promise.all(MODELS.map((M) => M.countDocuments()));
@@ -125,7 +139,7 @@ const seed = async () => {
   if (total > 0 && !reset) {
     console.error(
       `The database already holds ${total} document(s); nothing was changed.\n` +
-        "Run `npm run seed -- --reset` to delete them and seed from scratch."
+        `Run \`npm run seed -- --reset --yes-wipe ${mongoose.connection.name}\` to delete them and seed from scratch.`
     );
     await mongoose.disconnect();
     process.exit(1);

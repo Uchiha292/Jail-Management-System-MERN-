@@ -14,9 +14,9 @@ const PASSWORD_HASH = bcrypt.hashSync(PASSWORD, 4);
 
 // Every test acts as a client with its own address (setup.js calls
 // newClientAddress before each test, with TRUST_PROXY=1 so the app reads it
-// from X-Forwarded-For). The login and sign-up rate limits are kept in
-// memory per test file, so otherwise one test's requests would count
-// against the next. A test can still send its own X-Forwarded-For.
+// from X-Forwarded-For). The rate limit counts are in the database, which is
+// emptied after each test, but a fresh address keeps one test's requests from
+// ever counting against the next. A test can still send its own X-Forwarded-For.
 let clientAddress = "10.0.0.1";
 const newClientAddress = () => {
   const [a, b, c] = crypto.randomBytes(3);

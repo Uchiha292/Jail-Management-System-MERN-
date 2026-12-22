@@ -77,6 +77,93 @@ describe("login", () => {
   }, 30000);
 });
 
+describe("login from many addresses", () => {
+  // 30 wrong passwords from 30 addresses, each a full bcrypt check: a few
+  // seconds, more on a slow CI runner.
+  test("blocks an email after 30 wrong passwords from anywhere; resetting the password lifts it", async () => {
+    const { account } = await createWarden();
+    const wrong = await repeat(30, (i) => post("/api/auth/login", { email: account.email, password: "wrong" }, `192.0.2.${i + 1}`));
+    expect(wrong).toEqual(Array(30).fill(401));
+
+    // Even the right password, from an address never seen before
+    const blocked = await post("/api/auth/login", { email: account.email, password: PASSWORD }, "192.0.2.200");
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.message).toMatch(/^This account has had too many wrong passwords\. Try again in \d+ minutes\. Or reset your password to log in now\.$/);
+
+    // Other accounts are not affected
+    const { account: other } = await createVisitor();
+    expect((await post("/api/auth/login", { email: other.email, password: PASSWORD }, "192.0.2.201")).status).toBe(200);
+
+    // The owner resets the password by email, and is let in at once
+    await post("/api/auth/forgot-password", { email: account.email }, "192.0.2.202");
+    const token = sendMail.mock.calls.at(-1)[0].text.match(/token=([0-9a-f]+)/)[1];
+    expect((await post("/api/auth/reset-password", { token, password: "brand new secret" }, "192.0.2.202")).status).toBe(200);
+    expect((await post("/api/auth/login", { email: account.email, password: "brand new secret" }, "192.0.2.203")).status).toBe(200);
+  }, 30000);
+});
+
+describe("the counts are kept in MongoDB", () => {
+  const { MongoRateLimitStore } = require("../../services/rateLimitStore");
+  const RateLimitHit = require("../../models/RateLimitHit");
+  // A store as one server would have it
+  const serverStore = (name = "test-limit") => {
+    const store = new MongoRateLimitStore(name);
+    store.init({ windowMs: 60000 });
+    return store;
+  };
+
+  test("every server counts the same requests", async () => {
+    const [a, b] = [serverStore(), serverStore()];
+    expect((await a.increment("k")).totalHits).toBe(1);
+    expect((await b.increment("k")).totalHits).toBe(2);
+    await a.decrement("k");
+    expect((await b.get("k")).totalHits).toBe(1);
+    await b.resetKey("k");
+    expect(await a.get("k")).toBeUndefined();
+  });
+
+  test("a request taken back is not counted by the next one, even before the database has it", async () => {
+    // express-rate-limit takes a request back once its response has gone
+    // out, without waiting: the client's next request can arrive first
+    const store = serverStore();
+    await store.increment("k");
+    await store.increment("k");
+    const takingBack = store.decrement("k");
+    expect((await store.increment("k")).totalHits).toBe(2);
+    await takingBack;
+    store.decrement("k");
+    store.decrement("k");
+    expect((await store.get("k")).totalHits).toBe(0);
+  });
+
+  test("simultaneous first requests are all counted", async () => {
+    const stores = Array.from({ length: 10 }, () => serverStore());
+    await Promise.all(stores.map((store) => store.increment("burst")));
+    expect((await stores[0].get("burst")).totalHits).toBe(10);
+  });
+
+  test("limits with different names count apart", async () => {
+    await serverStore("one").increment("k");
+    expect(await serverStore("two").get("k")).toBeUndefined();
+  });
+
+  test("a window that has ended starts again from 1", async () => {
+    const store = serverStore();
+    await store.increment("k");
+    await store.increment("k");
+    await RateLimitHit.collection.updateOne({ _id: "test-limit|k" }, { $set: { resetAt: new Date(Date.now() - 1000) } });
+    expect(await store.get("k")).toBeUndefined();
+    const fresh = await store.increment("k");
+    expect(fresh.totalHits).toBe(1);
+    expect(fresh.resetTime.getTime()).toBeGreaterThan(Date.now() + 50000);
+  });
+
+  test("old counts are deleted by MongoDB itself (a TTL index)", async () => {
+    const indexes = await RateLimitHit.collection.indexes();
+    expect(indexes).toContainEqual(expect.objectContaining({ key: { resetAt: 1 }, expireAfterSeconds: 0 }));
+  });
+});
+
 describe("password reset", () => {
   test("sends at most 3 reset emails to one address per hour, whoever asks", async () => {
     const { account } = await createVisitor();

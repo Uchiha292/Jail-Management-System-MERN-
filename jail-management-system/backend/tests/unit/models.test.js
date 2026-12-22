@@ -16,8 +16,7 @@ const oid = () => new mongoose.Types.ObjectId();
 describe("account models never send secrets to clients", () => {
   const secrets = {
     password: "$2a$10$hash",
-    passwordResetHash: "abc",
-    passwordResetExpires: new Date(),
+    passwordResets: [{ hash: "abc", expires: new Date() }],
     sessionVersion: 3,
   };
 
@@ -28,8 +27,7 @@ describe("account models never send secrets to clients", () => {
   ])("%s.toJSON drops the password, reset token and session version", (_, make) => {
     const json = make().toJSON();
     expect(json).not.toHaveProperty("password");
-    expect(json).not.toHaveProperty("passwordResetHash");
-    expect(json).not.toHaveProperty("passwordResetExpires");
+    expect(json).not.toHaveProperty("passwordResets");
     expect(json).not.toHaveProperty("sessionVersion");
     expect(json).not.toHaveProperty("setupSlot");
     expect(json.email).toMatch(/@x\.com$/);
@@ -174,5 +172,32 @@ describe("VisitationRequest.decide", () => {
       status: 409,
       message: "The visit date has passed, so this request can only be denied.",
     });
+  });
+});
+
+describe("serverError and inputProblem (services/serverError.js)", () => {
+  const { serverError, inputProblem } = require("../../services/serverError");
+
+  test("serverError logs the error and sends only a message", () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const res = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis() };
+    const error = new Error("driver detail");
+    serverError(res, error, "Could not load");
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ message: "Could not load" });
+    expect(console.error).toHaveBeenCalledWith("Could not load", error);
+  });
+
+  test("inputProblem keeps the schema's messages and names fields it could not read", () => {
+    const bad = new Prisoner({ name: "A", age: 2.5, crime: "B", sentenceMonths: "lots" }).validateSync();
+    const message = inputProblem(bad);
+    expect(message).toContain("Age must be a whole number.");
+    expect(message).toContain("The sentenceMonths is not valid.");
+    expect(message).not.toMatch(/Cast to|lots|Prisoner/);
+  });
+
+  test("inputProblem of a bad ID", () => {
+    const error = new mongoose.Error.CastError("ObjectId", "nope", "_id");
+    expect(inputProblem(error)).toBe("The ID is not valid.");
   });
 });

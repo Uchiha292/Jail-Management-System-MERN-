@@ -1,5 +1,5 @@
 // The formats checked at sign-up and when adding accounts (services/validation.js).
-const { readEmail, readCnic, readContact } = require("../../services/validation");
+const { readEmail, readCnic, readContact, readDay, readText, readTextIfSent } = require("../../services/validation");
 
 describe("readEmail", () => {
   test.each([
@@ -31,5 +31,57 @@ describe("readContact", () => {
 
   test.each([["0300123456"], ["030012345678"], ["04212345678"], ["+923001234"], ["x"], [undefined]])("refuses %p", (input) => {
     expect(readContact(input).problem).toMatch(/mobile number/);
+  });
+});
+
+describe("readDay", () => {
+  test.each([
+    ["2027-01-05", "2027-01-05T00:00:00.000Z"],
+    [" 2027-01-05 ", "2027-01-05T00:00:00.000Z"],
+    ["2027-01-05T23:59:59.999Z", "2027-01-05T00:00:00.000Z"],
+    ["2027-01-05T08:30Z", "2027-01-05T00:00:00.000Z"],
+    ["2028-02-29", "2028-02-29T00:00:00.000Z"],
+  ])("reads %p as %s", (value, iso) => {
+    expect(readDay(value).toISOString()).toBe(iso);
+  });
+
+  test.each([
+    0, 1767225600000, "", "01/05/2027", "5 Jan 2027", "2027-1-5", "2027-02-29", "2027-13-01", "2027-00-10",
+    "2027-01-05T00:30:00+05:00", "2027-01-05T10:00:00", "1899-12-31", null, undefined, ["2027-01-05"], { $gt: "" },
+  ])("refuses %p", (value) => {
+    expect(readDay(value)).toBeNull();
+  });
+
+  test("gives the same day whatever the server's time zone", () => {
+    // Only the text decides the day: no local-time parsing is involved
+    expect(readDay("2027-03-01").getTime()).toBe(Date.UTC(2027, 2, 1));
+  });
+});
+
+describe("readText", () => {
+  const NAME = { label: "The name", max: 5 };
+
+  test("trims text", () => {
+    expect(readText("  Ali ", NAME)).toEqual({ value: "Ali" });
+  });
+
+  test.each([undefined, null, "", "   "])("calls %p missing", (value) => {
+    expect(readText(value, NAME)).toEqual({ problem: "The name is required." });
+    expect(readText(value, { ...NAME, required: false })).toEqual({ value: undefined });
+  });
+
+  test.each([42, true, ["Ali"], { $ne: "" }])("refuses %p, which is not text", (value) => {
+    expect(readText(value, NAME)).toEqual({ problem: "The name must be text." });
+  });
+
+  test("refuses text over the limit, counted after trimming", () => {
+    expect(readText("abcdef", NAME)).toEqual({ problem: "The name can be at most 5 characters long." });
+    expect(readText("  abcde  ", NAME)).toEqual({ value: "abcde" });
+  });
+
+  test("readTextIfSent keeps a field left out, but checks one that is sent", () => {
+    expect(readTextIfSent(undefined, NAME)).toEqual({ value: undefined });
+    expect(readTextIfSent("", NAME)).toEqual({ problem: "The name is required." });
+    expect(readTextIfSent({}, NAME)).toEqual({ problem: "The name must be text." });
   });
 });

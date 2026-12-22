@@ -5,10 +5,12 @@ const VisitationRequest = require("../models/VisitationRequest");
 const { inTransaction } = require("../services/transaction");
 const { logAction } = require("../services/auditLog");
 const { findPage, pagingOr400 } = require("../services/pagination");
+const { serverError, inputProblem, isInputError } = require("../services/serverError");
 
 const { TransferTransitionError } = Transfer;
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+const { readDay, readText, TEXT_LIMITS } = require("../services/validation");
 
 // Request a prisoner's transfer. It waits as Pending until a warden decides it.
 const createTransfer = async (req, res) => {
@@ -17,16 +19,22 @@ const createTransfer = async (req, res) => {
   if (!isValidObjectId(prisonerId)) {
     return res.status(400).json({ message: "Invalid prisoner ID format." });
   }
-  const from = typeof fromFacility === "string" ? fromFacility.trim() : "";
-  const to = typeof toFacility === "string" ? toFacility.trim() : "";
-  if (!from || !to) {
+  if (fromFacility == null || toFacility == null || fromFacility === "" || toFacility === "") {
     return res.status(400).json({ message: "Enter both the current and the destination facility." });
   }
+  const fromText = readText(fromFacility, { label: "The current facility", max: TEXT_LIMITS.facility });
+  const toText = readText(toFacility, { label: "The destination facility", max: TEXT_LIMITS.facility });
+  const textProblem = fromText.problem || toText.problem;
+  if (textProblem) return res.status(400).json({ message: textProblem });
+  const from = fromText.value;
+  const to = toText.value;
   if (from.toLowerCase() === to.toLowerCase()) {
     return res.status(400).json({ message: "The destination must be a different facility." });
   }
-  if (!transferDate || Number.isNaN(Date.parse(transferDate))) {
-    return res.status(400).json({ message: "Enter a valid transfer date." });
+  // A calendar day, kept as midnight UTC like visit days
+  const day = readDay(transferDate);
+  if (!day) {
+    return res.status(400).json({ message: "Enter a valid transfer date, as YYYY-MM-DD." });
   }
 
   try {
@@ -45,7 +53,7 @@ const createTransfer = async (req, res) => {
       prisoner: prisoner._id,
       fromFacility: from,
       toFacility: to,
-      transferDate,
+      transferDate: day,
     });
 
     await transfer.save();
@@ -56,10 +64,10 @@ const createTransfer = async (req, res) => {
       // Another request for this prisoner got in between the check and the save
       return res.status(409).json({ message: "This prisoner already has a pending transfer." });
     }
-    if (error.name === "ValidationError") {
-      return res.status(400).json({ message: error.message });
+    if (isInputError(error)) {
+      return res.status(400).json({ message: inputProblem(error) });
     }
-    res.status(500).json({ message: "Error creating transfer", error });
+    serverError(res, error, "Error creating transfer");
   }
 };
 
@@ -98,7 +106,7 @@ const getTransferHistory = async (req, res) => {
     const filter = prisonerId ? { ...status, prisoner: prisonerId } : status;
     res.status(200).json(await transferPage(filter, paging));
   } catch (error) {
-    res.status(500).json({ message: "Error fetching transfer history" });
+    serverError(res, error, "Error fetching transfer history");
   }
 };
 
@@ -147,7 +155,7 @@ const decideTransfer = (status, successMessage, errorMessage) => async (req, res
     if (error instanceof TransferTransitionError) {
       return res.status(error.status).json({ message: error.message, transfer: error.transfer });
     }
-    res.status(500).json({ message: errorMessage, error });
+    serverError(res, error, errorMessage);
   }
 };
 
@@ -162,7 +170,7 @@ const getFacilities = async (req, res) => {
     const names = [...new Set([...from, ...to])].filter((name) => typeof name === "string" && name.trim());
     res.status(200).json({ data: names.sort((x, y) => x.localeCompare(y)).slice(0, 500) });
   } catch (error) {
-    res.status(500).json({ message: "Error fetching facility names" });
+    serverError(res, error, "Error fetching facility names");
   }
 };
 
@@ -174,7 +182,7 @@ const getUnapprovedTransfers = async (req, res) => {
   try {
     res.status(200).json(await transferPage({ status: "Pending" }, paging));
   } catch (error) {
-    res.status(500).json({ message: "Error fetching unapproved transfers" });
+    serverError(res, error, "Error fetching unapproved transfers");
   }
 };
 

@@ -1,13 +1,16 @@
 const mongoose = require("mongoose");
 const { softDelete } = require("../services/softDelete");
+const { TEXT_LIMITS } = require("../services/validation");
 
 const guidelineSchema = new mongoose.Schema({
   title: {
     type: String,
+    maxlength: TEXT_LIMITS.title,
     required: true
   },
   description: {
     type: String,
+    maxlength: TEXT_LIMITS.description,
     required: true
   }
 });
