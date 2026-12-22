@@ -5,7 +5,7 @@ import { useToast } from '../../components/Toasts';
 import { Badge, DownloadCsv, LoadingRows, PageHeader } from '../../components/ui';
 import { dayKey, daysFromToday, formatDay, relativeDay } from '../../lib/dates';
 
-const TABS = ['Pending', 'Approved', 'Denied', 'All'];
+const TABS = ['Pending', 'Approved', 'Denied', 'Cancelled', 'All'];
 
 // Keys typed into a field are text, not shortcuts.
 const isTyping = (target) => target.closest?.('input, textarea, select, [contenteditable="true"]');

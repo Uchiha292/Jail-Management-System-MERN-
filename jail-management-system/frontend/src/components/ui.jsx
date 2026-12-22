@@ -28,6 +28,7 @@ const BADGE_TONE = {
   Pending: 'attention',
   Approved: 'good',
   Denied: 'danger',
+  Cancelled: 'neutral',
   Rejected: 'danger',
   High: 'danger',
   Medium: 'attention',

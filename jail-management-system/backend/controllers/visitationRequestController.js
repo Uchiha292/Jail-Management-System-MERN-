@@ -5,7 +5,9 @@ const Prisoner = require("../models/Prisoner");
 const Transfer = require("../models/Transfer");
 const { ROLES } = require("../middleware/authMiddleware");
 
-const { VISIT_STATUSES, VisitTransitionError, startOfToday, startOfDay } = VisitationRequest;
+const { DECISIONS, MAX_DAYS_AHEAD, MAX_OPEN_REQUESTS, VisitTransitionError, startOfToday, startOfDay } = VisitationRequest;
+
+const DAY = 24 * 60 * 60 * 1000;
 
 const DUPLICATE_VISIT = "You have already requested a visit to this prisoner on that day.";
 
@@ -45,8 +47,12 @@ const createRequest = async (req, res) => {
   }
   // Visits are booked by the day, in UTC: any time on a day is that day.
   const date = startOfDay(visitDate);
-  if (date < startOfToday()) {
+  const today = startOfToday();
+  if (date < today) {
     return res.status(400).json({ message: "The visit date cannot be in the past." });
+  }
+  if (date - today > MAX_DAYS_AHEAD * DAY) {
+    return res.status(400).json({ message: `Visits can be booked at most ${MAX_DAYS_AHEAD} days ahead.` });
   }
 
   try {
@@ -58,6 +64,15 @@ const createRequest = async (req, res) => {
     const prisoner = await Prisoner.findById(prisonerId);
     if (!prisoner) {
       return res.status(404).json({ message: "Prisoner not found with the provided ID." });
+    }
+
+    // Requests still waiting for staff, for visits yet to come. Two sent at
+    // the same moment may both get in; the rate limit on this route bounds that.
+    const open = await VisitationRequest.countDocuments({ visitorId: visitor._id, status: "Pending", visitDate: { $gte: today } });
+    if (open >= MAX_OPEN_REQUESTS) {
+      return res.status(409).json({
+        message: `You already have ${open} requests waiting for a decision. Wait for staff to review them before asking for more.`,
+      });
     }
 
     const transferred = await transferProblem(prisoner._id, date);
@@ -186,8 +201,8 @@ const updateRequestStatus = async (req, res) => {
     return res.status(400).json({ message: "Invalid request ID format." });
   }
 
-  if (!VISIT_STATUSES.includes(status)) {
-    return res.status(400).json({ message: `status must be one of: ${VISIT_STATUSES.join(", ")}.` });
+  if (!DECISIONS.includes(status)) {
+    return res.status(400).json({ message: `status must be one of: ${DECISIONS.join(", ")}.` });
   }
 
   try {

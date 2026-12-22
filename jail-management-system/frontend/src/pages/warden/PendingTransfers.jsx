@@ -31,11 +31,13 @@ const PendingTransfers = () => {
       message: `${verb === 'approve' ? 'Approved' : 'Rejected'} the transfer of ${name} to ${transfer.toFacility}.`,
       run: async () => {
         const result = await send(transfer._id);
-        // Visits are not possible from the transfer day on: the server denies pending ones.
-        if (result?.visitsDenied > 0) {
-          const n = result.visitsDenied;
-          toast.show(`${n} pending visit${n === 1 ? '' : 's'} to ${name} from the transfer day on ${n === 1 ? 'was' : 'were'} denied.`);
-        }
+        // Visits are not possible from the transfer day on: the server denies
+        // pending ones and cancels approved ones.
+        const visits = (n, kind, done) => `${n} ${kind} visit${n === 1 ? '' : 's'} ${n === 1 ? 'was' : 'were'} ${done}`;
+        const parts = [];
+        if (result?.visitsDenied > 0) parts.push(visits(result.visitsDenied, 'pending', 'denied'));
+        if (result?.visitsCancelled > 0) parts.push(visits(result.visitsCancelled, 'approved', 'cancelled'));
+        if (parts.length) toast.show(`${parts.join(' and ')}: ${name} leaves on the transfer day.`);
       },
       undo: putBack,
       failed: (err) => {

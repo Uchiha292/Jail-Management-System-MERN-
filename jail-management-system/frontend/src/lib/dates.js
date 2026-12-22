@@ -17,6 +17,9 @@ export const todayKey = () => {
 // server refuses a visit dated before this day, wherever the visitor is.
 export const todayUtcKey = () => new Date().toISOString().slice(0, 10);
 
+// The same for the day `days` after today (UTC).
+export const utcKeyInDays = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 // "Tue, 12 Dec 2026" for a stored calendar date.
 export const formatDay = (date) =>
   new Date(date).toLocaleDateString(undefined, {

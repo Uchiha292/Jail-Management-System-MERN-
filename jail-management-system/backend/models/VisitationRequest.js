@@ -1,13 +1,25 @@
 const mongoose = require('mongoose');
 
-const VISIT_STATUSES = ['Pending', 'Approved', 'Denied'];
+const VISIT_STATUSES = ['Pending', 'Approved', 'Denied', 'Cancelled'];
+
+// How far ahead a visit can be booked, in days, and how many requests a
+// visitor may have waiting for a decision at once. Both keep one account from
+// filling the staff review queue.
+const MAX_DAYS_AHEAD = 90;
+const MAX_OPEN_REQUESTS = 10;
+
+// What staff can decide on a request.
+const DECISIONS = ['Approved', 'Denied'];
 
 // Which status a request may move to from each status. A request starts
-// Pending and is decided once; Approved and Denied are final.
+// Pending and is decided once. An approved visit is Cancelled when the
+// prisoner is transferred away before it (see the transfer controller);
+// Denied and Cancelled are final.
 const NEXT_STATUSES = {
   Pending: ['Approved', 'Denied'],
-  Approved: [],
+  Approved: ['Cancelled'],
   Denied: [],
+  Cancelled: [],
 };
 
 const VisitationRequestSchema = new mongoose.Schema({
@@ -74,6 +86,9 @@ const VisitationRequest = mongoose.model('VisitationRequest', VisitationRequestS
 module.exports = VisitationRequest;
 module.exports.VISIT_STATUSES = VISIT_STATUSES;
 module.exports.NEXT_STATUSES = NEXT_STATUSES;
+module.exports.DECISIONS = DECISIONS;
+module.exports.MAX_DAYS_AHEAD = MAX_DAYS_AHEAD;
+module.exports.MAX_OPEN_REQUESTS = MAX_OPEN_REQUESTS;
 module.exports.VisitTransitionError = VisitTransitionError;
 module.exports.startOfToday = startOfToday;
 module.exports.startOfDay = startOfDay;
