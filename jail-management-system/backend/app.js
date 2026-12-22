@@ -15,6 +15,7 @@ const wardenRoutes = require("./routes/wardenRoutes");
 const cellRoutes = require("./routes/cellRoutes");
 const incidentReportRoutes = require("./routes/incidentReportRoutes");
 const visitationReviewRoutes = require("./routes/visitationReviewRoutes");
+const auditLogRoutes = require("./routes/auditLogRoutes");
 const authRoutes = require("./routes/authRoutes");
 
 const app = express();
@@ -56,6 +57,7 @@ app.use("/api/warden", wardenRoutes);
 app.use("/api/cells", cellRoutes); // Jailer: cell management
 app.use("/api/incidents", incidentReportRoutes); // Jailer: incident reports
 app.use("/api/visitation-requests", visitationReviewRoutes); // Jailer: approve/deny visitation requests
+app.use("/api/audit-log", auditLogRoutes); // Warden: who deleted what
 
 // Serve Privacy Policy Page
 app.get("/privacy-policy", (req, res) => {

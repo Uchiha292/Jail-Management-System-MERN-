@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { softDelete } = require("../services/softDelete");
 
 const incidentSchema = new mongoose.Schema({
   prisoner: {
@@ -30,5 +31,8 @@ const incidentSchema = new mongoose.Schema({
     enum: ["Jailer", "Warden"],
   },
 });
+
+// Deleted incidents stay, hidden, until a warden restores them (services/softDelete.js)
+incidentSchema.plugin(softDelete);
 
 module.exports = mongoose.model("Incident", incidentSchema);

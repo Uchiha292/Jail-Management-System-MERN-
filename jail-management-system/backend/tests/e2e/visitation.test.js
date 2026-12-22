@@ -131,9 +131,12 @@ describe("staff review", () => {
     expect((await api().put(`${base}/${id}`).set(jailer.auth).send({ status: "Denied" })).body.request.status).toBe("Denied");
     expect((await api().put(`${base}/${id}`).set(jailer.auth).send({ status: "Approved" })).status).toBe(409);
 
-    expect((await api().delete(`${base}/${id}`).set(jailer.auth)).status).toBe(200);
+    // Deleting is for wardens
+    const warden = await createWarden();
+    expect((await api().delete(`${base}/${id}`).set(jailer.auth)).status).toBe(403);
+    expect((await api().delete(`${base}/${id}`).set(warden.auth)).status).toBe(200);
     expect((await api().get(`${base}/${id}`).set(jailer.auth)).status).toBe(404);
-    expect((await api().delete(`${base}/${id}`).set(jailer.auth)).status).toBe(404);
+    expect((await api().delete(`${base}/${id}`).set(warden.auth)).status).toBe(404);
     expect((await api().get(`${base}/nope`).set(jailer.auth)).status).toBe(400);
   });
 });

@@ -5,6 +5,7 @@ import { addPrisoner, deletePrisoner, getPrisonerPage, getPrisoners, updatePriso
 import Alert from '../../components/Alert';
 import { useToast } from '../../components/Toasts';
 import { Badge, Dialog, Field, LoadingRows, PageHeader } from '../../components/ui';
+import { getAuth } from '../../lib/auth';
 import { downloadCsv } from '../../lib/csv';
 import { dayKey, formatDay, todayUtcKey } from '../../lib/dates';
 
@@ -44,6 +45,8 @@ const CSV_COLUMNS = [
 ];
 
 const PrisonerManager = () => {
+  // Deleting a prisoner's record is for wardens (the server refuses jailers).
+  const canDelete = getAuth().role === 'warden';
   const [params, setParams] = useSearchParams();
   const filters = readFilters(params);
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -180,7 +183,7 @@ const PrisonerManager = () => {
       prisoners: current.prisoners.filter((p) => p._id !== prisoner._id),
     }));
     toast.later({
-      message: `Deleted ${prisoner.name}'s record.`,
+      message: `Deleted ${prisoner.name}'s record. You can restore it from the Audit log.`,
       run: async () => {
         await deletePrisoner(prisoner._id);
         load(); // brings the next prisoner up from the following page
@@ -304,7 +307,9 @@ const PrisonerManager = () => {
                       <td>
                         <div className="ui-cell-actions">
                           <button type="button" className="ui-button ui-button--small" onClick={() => openForm(p)}>Edit</button>
-                          <button type="button" className="ui-button ui-button--small ui-button--danger" onClick={() => handleDelete(p)}>Delete</button>
+                          {canDelete && (
+                            <button type="button" className="ui-button ui-button--small ui-button--danger" onClick={() => handleDelete(p)}>Delete</button>
+                          )}
                         </div>
                       </td>
                     </tr>

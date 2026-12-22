@@ -1,4 +1,6 @@
 const Prisoner = require("../models/Prisoner");
+const { inTransaction } = require("../services/transaction");
+const { logDeletion } = require("../services/auditLog");
 const Cell=require("../models/Cell");
 const { assignCell, CellAssignmentError } = require("../services/cellAssignment");
 const { isValidObjectId } = require("../services/validation");
@@ -83,7 +85,11 @@ const deleteCell = async (req, res) => {
   try {
     // Only an empty cell can go; otherwise its prisoners would point at a
     // cell that no longer exists.
-    const deletedCell = await Cell.findOneAndDelete({ _id: req.params.id, prisoners: { $size: 0 } });
+    const deletedCell = await inTransaction(async () => {
+      const cell = await Cell.findOneAndUpdate({ _id: req.params.id, prisoners: { $size: 0 } }, { deletedAt: new Date() }, { returnDocument: "after" });
+      if (cell) await logDeletion(req, "Cell", cell, `Cell ${cell.cellNo}`);
+      return cell;
+    });
 
     if (!deletedCell) {
       const cell = await Cell.findById(req.params.id);

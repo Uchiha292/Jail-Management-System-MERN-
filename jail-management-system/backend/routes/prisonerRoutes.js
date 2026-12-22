@@ -22,6 +22,7 @@ router.get("/lookup", requireRole(ROLES.VISITOR, ...STAFF), lookupPrisoners);
 
 router.get("/:id", requireRole(...STAFF), getPrisonerById);
 router.put("/:id", requireRole(...STAFF), updatePrisoner);
-router.delete("/:id", requireRole(...STAFF), deletePrisoner);
+// Deleting a record is for wardens, and is written to the audit log
+router.delete("/:id", requireRole(ROLES.WARDEN), deletePrisoner);
 
 module.exports = router;

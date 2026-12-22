@@ -5,11 +5,15 @@ jest.mock("../../models/Cell", () => ({
   updateMany: jest.fn(),
 }));
 
+// The prisoner exists unless a test says otherwise
+jest.mock("../../models/Prisoner", () => ({ exists: jest.fn() }));
+
 // No database here, so no transaction: run the work directly.
 jest.mock("../../services/transaction", () => ({ inTransaction: (fn) => fn() }));
 
 const mongoose = require("mongoose");
 const Cell = require("../../models/Cell");
+const Prisoner = require("../../models/Prisoner");
 const { assignCell, CellAssignmentError } = require("../../services/cellAssignment");
 
 const oid = () => new mongoose.Types.ObjectId();
@@ -22,6 +26,17 @@ const fakePrisoner = (cellNumber) => ({
 
 beforeEach(() => {
   Cell.updateMany.mockResolvedValue({ modifiedCount: 0 });
+  Prisoner.exists.mockResolvedValue({ _id: "x" });
+});
+
+test("refuses a prisoner who has been deleted, before touching any cell", async () => {
+  Prisoner.exists.mockResolvedValue(null);
+  const prisoner = fakePrisoner();
+
+  await expect(assignCell(prisoner, "A1")).rejects.toMatchObject({ status: 404 });
+  expect(Cell.findOne).not.toHaveBeenCalled();
+  expect(Cell.updateMany).not.toHaveBeenCalled();
+  expect(prisoner.save).not.toHaveBeenCalled();
 });
 
 test("puts the prisoner in the cell, checking capacity in the same update", async () => {

@@ -4,6 +4,8 @@ const Visitor = require("../models/Visitor");
 const Prisoner = require("../models/Prisoner");
 const Transfer = require("../models/Transfer");
 const { ROLES } = require("../middleware/authMiddleware");
+const { inTransaction } = require("../services/transaction");
+const { logDeletion } = require("../services/auditLog");
 
 const { DECISIONS, MAX_DAYS_AHEAD, MAX_OPEN_REQUESTS, VisitTransitionError, startOfToday, startOfDay } = VisitationRequest;
 
@@ -226,7 +228,11 @@ const deleteRequest = async (req, res) => {
   }
 
   try {
-    const deletedRequest = await VisitationRequest.findByIdAndDelete(id);
+    const deletedRequest = await inTransaction(async () => {
+      const request = await VisitationRequest.findOneAndUpdate({ _id: id }, { deletedAt: new Date() }, { returnDocument: "after" });
+      if (request) await logDeletion(req, "VisitationRequest", request, `Visit on ${dayText(request.visitDate)}`);
+      return request;
+    });
 
     if (!deletedRequest) {
       return res.status(404).json({ message: "Visitation request not found." });

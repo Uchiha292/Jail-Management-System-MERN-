@@ -1,4 +1,5 @@
 const Cell = require("../models/Cell");
+const Prisoner = require("../models/Prisoner");
 const { inTransaction } = require("./transaction");
 
 // Which cell a prisoner is in is recorded once: in Cell.prisoners.
@@ -27,6 +28,13 @@ const moveToCell = async (prisoner, cellNo) => {
     throw new CellAssignmentError(400, "The cell number must be text.");
   }
   const id = prisoner._id;
+  // Deleted prisoners stay in the database (soft delete), so saving one below
+  // would still work and put a deleted prisoner in a cell. Checked inside the
+  // transaction: a delete at the same moment conflicts with the save below,
+  // and the retry finds them gone.
+  if (!(await Prisoner.exists({ _id: id }))) {
+    throw new CellAssignmentError(404, "Prisoner not found.");
+  }
   let storedCellNo; // as the cell spells it ("a-1" was asked, "A-1" is stored)
 
   if (cellNo?.trim()) {

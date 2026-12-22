@@ -26,6 +26,7 @@ import IncidentFreqReport from './pages/warden/IncidentFreqReport';
 import PrisonerDemographicsReport from './pages/warden/PrisonerDemographicsReport';
 import ManageGuidelines from './pages/warden/ManageGuidelines';
 import ManageJailers from './pages/warden/ManageJailers';
+import AuditLog from './pages/warden/AuditLog';
 import RequestTransfer from './pages/staff/RequestTransfer';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/AppLayout';
@@ -97,6 +98,7 @@ function App() {
                             <Route path="/warden/report/prisoner-demographics" element={<PrisonerDemographicsReport />} />
                             <Route path="/warden/manage-guidelines" element={<ManageGuidelines />} />
                             <Route path="/warden/manage-jailers" element={<ManageJailers />} />
+                            <Route path="/warden/audit-log" element={<AuditLog />} />
                         </Route>
 
                         {/* Jailer Panel Routes (wardens may use them too, matching the API) */}

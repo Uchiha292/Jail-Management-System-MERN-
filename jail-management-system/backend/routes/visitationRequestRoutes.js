@@ -21,6 +21,7 @@ router.get("/history/:visitorEmail", requireRole(ROLES.VISITOR, ...STAFF), getHi
 router.get("/requests", requireRole(...STAFF), getAllRequests);
 router.get("/requests/:id", requireRole(...STAFF), getRequestById);
 router.put("/requests/:id", requireRole(...STAFF), updateRequestStatus);
-router.delete("/requests/:id", requireRole(...STAFF), deleteRequest);
+// Deleting a request is for wardens, and is written to the audit log
+router.delete("/requests/:id", requireRole(ROLES.WARDEN), deleteRequest);
 
 module.exports = router;

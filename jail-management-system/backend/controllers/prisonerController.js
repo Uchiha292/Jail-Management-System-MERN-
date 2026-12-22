@@ -5,6 +5,7 @@ const VisitationRequest = require("../models/VisitationRequest");
 const Transfer = require("../models/Transfer");
 const { assignCell, moveToCell, CellAssignmentError } = require("../services/cellAssignment");
 const { inTransaction } = require("../services/transaction");
+const { logDeletion } = require("../services/auditLog");
 const { parseSentence } = require("../services/sentence");
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
@@ -308,12 +309,13 @@ const deletePrisoner = async (req, res) => {
   }
 
   try {
-    // Deleted and cleaned up in one transaction: if any step fails, the
-    // prisoner is still there, rather than gone but still taking a place in
-    // a cell that nothing can then free. A move of the same prisoner at the
-    // same moment conflicts with this and is retried, finding them gone.
+    // Deleted (hidden, see services/softDelete.js) and cleaned up in one
+    // transaction: if any step fails, the prisoner is still there, rather than
+    // gone but still taking a place in a cell that nothing can then free. A
+    // move of the same prisoner at the same moment conflicts with this and is
+    // retried, finding them gone.
     const deletedPrisoner = await inTransaction(async () => {
-      const prisoner = await Prisoner.findByIdAndDelete(id);
+      const prisoner = await Prisoner.findOneAndUpdate({ _id: id }, { deletedAt: new Date() }, { returnDocument: "after" });
       if (!prisoner) return null;
 
       // Free their place in any cell, otherwise the cell keeps counting them
@@ -323,6 +325,7 @@ const deletePrisoner = async (req, res) => {
       await Cell.updateMany({ prisoners: prisoner._id }, { $pull: { prisoners: prisoner._id } });
       await VisitationRequest.updateMany({ prisonerId: prisoner._id, status: "Pending" }, { status: "Denied" });
       await Transfer.updateMany({ prisoner: prisoner._id, status: "Pending" }, { status: "Rejected", decisionDate: new Date() });
+      await logDeletion(req, "Prisoner", prisoner, prisoner.name);
       return prisoner;
     });
 
