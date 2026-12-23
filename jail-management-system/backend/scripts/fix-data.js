@@ -32,6 +32,7 @@
 // one prisoner) is reported, not changed.
 require("dotenv").config();
 const mongoose = require("mongoose");
+const { connectMongo } = require("../config/db");
 const Visitor = require("../models/Visitor");
 const Jailer = require("../models/Jailer");
 const Warden = require("../models/Warden");
@@ -251,7 +252,7 @@ const fixSentences = async () => {
     console.error("MONGO_URI is not set (backend/.env).");
     process.exit(1);
   }
-  await mongoose.connect(process.env.MONGO_URI);
+  await connectMongo(process.env.MONGO_URI);
   console.log(apply ? "Applying fixes.\n" : "Dry run: nothing will be changed. Add --apply to make the changes.\n");
 
   await fixEmails(Visitor, "visitor");

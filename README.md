@@ -76,7 +76,9 @@ git clone https://github.com/Uchiha292/Jail-Management-System-MERN-.git
 cd Jail-Management-System-MERN-/jail-management-system
 ```
 
-Then set up the backend and the frontend, each in its own terminal.
+Once `backend/.env` is filled in (see [Backend Setup](#backend-setup)), `./start.sh` installs any missing dependencies, seeds an empty database, starts both servers, and prints their addresses and the sample logins. `./start.sh --reseed` deletes all data and seeds from scratch; `./start.sh --no-seed` skips seeding. Ctrl+C stops both.
+
+Or set up the backend and the frontend by hand, each in its own terminal.
 
 ## Backend Setup
 

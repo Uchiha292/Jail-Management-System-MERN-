@@ -7,6 +7,7 @@
 // Every account it creates signs in with the password below.
 require("dotenv").config();
 const mongoose = require("mongoose");
+const { connectMongo } = require("../config/db");
 const bcrypt = require("bcryptjs");
 const Warden = require("../models/Warden");
 const Jailer = require("../models/Jailer");
@@ -118,7 +119,7 @@ const seed = async () => {
     console.error("MONGO_URI is not set (backend/.env).");
     process.exit(1);
   }
-  await mongoose.connect(process.env.MONGO_URI);
+  await connectMongo(process.env.MONGO_URI);
 
   const counts = await Promise.all(MODELS.map((M) => M.countDocuments()));
   const total = counts.reduce((a, b) => a + b, 0);
